@@ -1,1 +1,211 @@
 
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agro Science Animal Health</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f5f2;
+ color:#183b2b;
+}
+header{
+ background:#08783f;
+ color:white;
+ padding:22px 12px;
+ text-align:center;
+}
+header h2{margin:0 0 8px}
+nav{
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:8px;
+ padding:12px;
+ background:white;
+}
+button{
+ background:#08783f;
+ color:white;
+ border:0;
+ padding:11px 16px;
+ border-radius:6px;
+ cursor:pointer;
+}
+button:hover{background:#065c30}
+.container{
+ max-width:650px;
+ margin:20px auto;
+ padding:15px;
+}
+.card{
+ background:white;
+ padding:20px;
+ margin-bottom:16px;
+ border-radius:10px;
+ box-shadow:0 2px 9px #0001;
+}
+input,select,textarea{
+ width:100%;
+ padding:12px;
+ margin:8px 0 14px;
+ border:1px solid #ccc;
+ border-radius:6px;
+}
+label{font-weight:bold}
+.hidden{display:none}
+.result{
+ padding:12px;
+ background:#e9f7ed;
+ border-radius:7px;
+ margin-top:12px;
+}
+footer{
+ text-align:center;
+ padding:20px;
+ color:#777;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>AGRO SCIENCE ANIMAL HEALTH</h2>
+<p>Veterinary Medicine & Product Verification</p>
+</header>
+
+<nav>
+<button onclick="showPage('home')">Home</button>
+<button onclick="showPage('verify')">Verify Product</button>
+<button onclick="showPage('login')">Login</button>
+</nav>
+
+<div class="container">
+
+<section id="home" class="card">
+<h2>Welcome</h2>
+<p>Welcome to Agro Science Animal Health.</p>
+<p>এখানে আমাদের Veterinary Medicine-এর তথ্য এবং আসল পণ্য যাচাই করতে পারবেন।</p>
+<button onclick="showPage('verify')">Verify Your Product</button>
+</section>
+
+<section id="verify" class="card hidden">
+<h2>Product Verification</h2>
+<label>Enter Product Barcode</label>
+<input id="barcode" placeholder="Enter barcode number">
+<button onclick="verifyProduct()">Verify Now</button>
+<div id="verifyResult"></div>
+</section>
+
+<section id="login" class="card hidden">
+<h2>Account Login</h2>
+<label>Email</label>
+<input id="email" type="email" placeholder="Email address">
+<label>Password</label>
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<div id="loginResult"></div>
+</section>
+
+<section id="employee" class="card hidden">
+<h2>Add New Product</h2>
+<label>Product Name</label>
+<input id="productName" placeholder="Product name">
+
+<label>Category</label>
+<select id="category">
+<option>Poultry Medicine</option>
+<option>Cattle Medicine</option>
+</select>
+
+<label>Composition</label>
+<textarea id="composition" placeholder="Product composition"></textarea>
+
+<label>Barcode</label>
+<input id="newBarcode" placeholder="Unique barcode">
+
+<label>Details</label>
+<textarea id="details" placeholder="Product details"></textarea>
+
+<button onclick="addProduct()">Submit For Approval</button>
+<div id="addResult"></div>
+</section>
+
+<section id="admin" class="card hidden">
+<h2>Admin Dashboard</h2>
+<h3>Pending Products</h3>
+<div id="pendingProducts">Loading...</div>
+</section>
+
+</div>
+
+<footer>
+© 2026 Agro Science Animal Health
+</footer>
+
+<script>
+const API_URL = "YOUR_WORKER_URL";
+
+function showPage(page){
+ document.querySelectorAll('.container section').forEach(s=>{
+  s.classList.add('hidden');
+ });
+ document.getElementById(page).classList.remove('hidden');
+}
+
+async function verifyProduct(){
+ const barcode=document.getElementById('barcode').value.trim();
+ const result=document.getElementById('verifyResult');
+
+ if(!barcode){
+  result.innerHTML="Please enter barcode.";
+  return;
+ }
+
+ try{
+  const response=await fetch(API_URL+"/verify/"+encodeURIComponent(barcode));
+  const data=await response.json();
+
+  if(!response.ok) throw new Error(data.message||"Product not found");
+
+  result.innerHTML=`
+   <div class="result">
+   <h3>Product Verified</h3>
+   <p><b>Name:</b> ${escapeHTML(data.name||data.productName||"")}</p>
+   <p><b>Barcode:</b> ${escapeHTML(data.barcode||barcode)}</p>
+   <p><b>Category:</b> ${escapeHTML(data.category||"")}</p>
+   <p><b>Composition:</b> ${escapeHTML(data.composition||"")}</p>
+   <p><b>Details:</b> ${escapeHTML(data.details||"")}</p>
+   </div>`;
+ }catch(error){
+  result.innerHTML='<div class="result">Verification failed: '+escapeHTML(error.message)+'</div>';
+ }
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+async function login(){
+ const result=document.getElementById('loginResult');
+ result.textContent="Login API connection is not configured yet.";
+}
+
+async function addProduct(){
+ const result=document.getElementById('addResult');
+ result.textContent="Product submission API connection is not configured yet.";
+}
+
+showPage('home');
+</script>
+
+</body>
+</html>
+
