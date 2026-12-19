@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agro Science Animal Health</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -16,7 +16,7 @@ body{
 header{
  background:#08783f;
  color:white;
- padding:22px 12px;
+ padding:24px 12px;
  text-align:center;
 }
 header h2{margin:0 0 8px}
@@ -32,13 +32,13 @@ button{
  background:#08783f;
  color:white;
  border:0;
- padding:11px 16px;
+ padding:12px 16px;
  border-radius:6px;
  cursor:pointer;
 }
 button:hover{background:#065c30}
 .container{
- max-width:650px;
+ max-width:700px;
  margin:20px auto;
  padding:15px;
 }
@@ -63,6 +63,7 @@ label{font-weight:bold}
  background:#e9f7ed;
  border-radius:7px;
  margin-top:12px;
+ overflow-wrap:anywhere;
 }
 footer{
  text-align:center;
@@ -71,6 +72,7 @@ footer{
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -89,7 +91,7 @@ footer{
 <section id="home" class="card">
 <h2>Welcome</h2>
 <p>Welcome to Agro Science Animal Health.</p>
-<p>এখানে আমাদের Veterinary Medicine-এর তথ্য এবং আসল পণ্য যাচাই করতে পারবেন।</p>
+<p>আমাদের Veterinary Medicine-এর তথ্য এবং আসল পণ্য যাচাই করুন।</p>
 <button onclick="showPage('verify')">Verify Your Product</button>
 </section>
 
@@ -103,23 +105,27 @@ footer{
 
 <section id="login" class="card hidden">
 <h2>Account Login</h2>
+
 <label>Email</label>
 <input id="email" type="email" placeholder="Email address">
+
 <label>Password</label>
 <input id="password" type="password" placeholder="Password">
+
 <button onclick="login()">Login</button>
 <div id="loginResult"></div>
 </section>
 
 <section id="employee" class="card hidden">
-<h2>Add New Product</h2>
+<h2>Employee Dashboard</h2>
+
 <label>Product Name</label>
 <input id="productName" placeholder="Product name">
 
 <label>Category</label>
 <select id="category">
-<option>Poultry Medicine</option>
-<option>Cattle Medicine</option>
+<option value="Poultry Medicine">Poultry Medicine</option>
+<option value="Cattle Medicine">Cattle Medicine</option>
 </select>
 
 <label>Composition</label>
@@ -138,36 +144,61 @@ footer{
 <section id="admin" class="card hidden">
 <h2>Admin Dashboard</h2>
 <h3>Pending Products</h3>
-<div id="pendingProducts">Loading...</div>
+<div id="pendingProducts">
+Admin API connection pending.
+</div>
 </section>
 
 </div>
 
 <footer>
 © 2026 Agro Science Animal Health
-const API_URL = "https://agro-science-animal-health.agrosince8.workers.dev/";
+</footer>
+
+<script>
+
+const API_URL =
+"https://agro-science-animal-health.agrosince8.workers.dev";
 
 function showPage(page){
- document.querySelectorAll('.container section').forEach(s=>{
-  s.classList.add('hidden');
- });
+ document.querySelectorAll('.container section')
+ .forEach(s=>s.classList.add('hidden'));
+
  document.getElementById(page).classList.remove('hidden');
 }
 
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ '&':'&amp;',
+ '<':'&lt;',
+ '>':'&gt;',
+ '"':'&quot;',
+ "'":'&#39;'
+ }[c]));
+}
+
 async function verifyProduct(){
+
  const barcode=document.getElementById('barcode').value.trim();
  const result=document.getElementById('verifyResult');
 
  if(!barcode){
-  result.innerHTML="Please enter barcode.";
+  result.textContent="Please enter barcode.";
   return;
  }
 
+ result.textContent="Checking product...";
+
  try{
-  const response=await fetch(API_URL+"/verify/"+encodeURIComponent(barcode));
+  const response=await fetch(
+   API_URL+"/verify/"+encodeURIComponent(barcode)
+  );
+
   const data=await response.json();
 
-  if(!response.ok) throw new Error(data.message||"Product not found");
+  if(!response.ok){
+   throw new Error(data.message||"Product not found");
+  }
 
   result.innerHTML=`
    <div class="result">
@@ -178,31 +209,31 @@ async function verifyProduct(){
    <p><b>Composition:</b> ${escapeHTML(data.composition||"")}</p>
    <p><b>Details:</b> ${escapeHTML(data.details||"")}</p>
    </div>`;
+
  }catch(error){
-  result.innerHTML='<div class="result">Verification failed: '+escapeHTML(error.message)+'</div>';
+  result.textContent="Verification API is not ready: "+error.message;
  }
 }
 
-function escapeHTML(value){
- return String(value).replace(/[&<>"']/g,c=>({
- '&':'&amp;','<':'&lt;','>':'&gt;',
- '"':'&quot;',"'":'&#39;'
- }[c]));
-}
-
 async function login(){
+
  const result=document.getElementById('loginResult');
- result.textContent="Login API connection is not configured yet.";
+
+ result.textContent=
+ "Login API is not configured yet. Backend setup required.";
 }
 
 async function addProduct(){
+
  const result=document.getElementById('addResult');
- result.textContent="Product submission API connection is not configured yet.";
+
+ result.textContent=
+ "Product submission API is not configured yet. Backend setup required.";
 }
 
 showPage('home');
+
 </script>
 
 </body>
 </html>
-
