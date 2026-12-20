@@ -212,25 +212,43 @@ async function verifyProduct(){
  }
 }
 
-async function login(){
+async function verifyProduct(){
 
- const result=document.getElementById('loginResult');
+ const barcode=document.getElementById('barcode').value.trim();
+ const result=document.getElementById('verifyResult');
 
- result.textContent=
- "Login API is not configured yet. Backend setup required.";
+ if(!barcode){
+  result.textContent="Please enter barcode.";
+  return;
+ }
+
+ result.textContent="Checking product...";
+
+ try{
+  const response=await fetch(
+   API_URL+"/verify?barcode="+encodeURIComponent(barcode)
+  );
+
+  const data=await response.json();
+
+  if(!response.ok || !data.genuine){
+   result.textContent="Product is not verified.";
+   return;
+  }
+
+  const p=data.product;
+
+  result.innerHTML=`
+   <div class="result">
+   <h3> Genuine Product Verified </h3>
+   <p><b>Name:</b> ${escapeHTML(p.name)}</p>
+   <p><b>Barcode:</b> ${escapeHTML(p.barcode)}</p>
+   <p><b>Category:</b> ${escapeHTML(p.category)}</p>
+   <p><b>Composition:</b> ${escapeHTML(p.composition)}</p>
+   <p><b>Details:</b> ${escapeHTML(p.details)}</p>
+   </div>`;
+
+ }catch(error){
+  result.textContent="Connection error: "+error.message;
+ }
 }
-
-async function addProduct(){
-
- const result=document.getElementById('addResult');
-
- result.textContent=
- "Product submission API is not configured yet. Backend setup required.";
-}
-
-showPage('home');
-
-</script>
-
-</body>
-</html>
