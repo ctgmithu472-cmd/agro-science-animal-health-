@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Panel - Agro Science Animal Health</title>
+<style>
+body{font-family:Arial;background:#f1f5f1;margin:0;color:#183b2a}
+header{background:#087a43;color:white;text-align:center;padding:22px}
+main{max-width:600px;margin:25px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:12px}
+input,textarea,select{width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;border:1px solid #bbb;border-radius:7px;font-size:16px}
+button{background:#087a43;color:white;padding:13px;border:0;border-radius:7px;width:100%;font-size:16px}
+img{max-width:100%;max-height:180px;display:none;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>Agro Science Animal Health</h2>
+<p>Admin Panel</p>
+</header>
+<main>
+<div class="card">
+<h3>নতুন পণ্য যোগ করুন</h3>
+
+<label>Product Name</label>
+<input id="name" placeholder="Product name">
+
+<label>Category</label>
+<select id="category">
+<option value="Poultry Medicine">Poultry Medicine</option>
+<option value="Cattle Medicine">Cattle Medicine</option>
+</select>
+
+<label>Composition</label>
+<input id="composition" placeholder="Composition">
+
+<label>Barcode</label>
+<input id="barcode" placeholder="Unique barcode">
+
+<label>Batch Number</label>
+<input id="batch" placeholder="Batch number">
+
+<label>Expiry Date</label>
+<input id="expiry" type="date">
+
+<label>Product Details</label>
+<textarea id="details" placeholder="Product details"></textarea>
+
+<label>Product Image</label>
+<input id="photo" type="file" accept="image/*">
+<img id="preview">
+
+<button onclick="submitProduct()">Submit for Approval</button>
+<p id="message"></p>
+</div>
+</main>
+
+<script>
+const photo=document.getElementById("photo");
+photo.addEventListener("change",()=>{
+ const file=photo.files[0];
+ const preview=document.getElementById("preview");
+ if(file){
+  preview.src=URL.createObjectURL(file);
+  preview.style.display="block";
+ }
+});
+
+async function submitProduct(){
+ const data={
+  name:document.getElementById("name").value.trim(),
+  category:document.getElementById("category").value,
+  composition:document.getElementById("composition").value.trim(),
+  barcode:document.getElementById("barcode").value.trim(),
+  batch_number:document.getElementById("batch").value.trim(),
+  expiry_date:document.getElementById("expiry").value,
+  details:document.getElementById("details").value.trim()
+ };
+
+ const message=document.getElementById("message");
+
+ if(!data.name||!data.barcode){
+  message.textContent="Product Name এবং Barcode লিখুন";
+  return;
+ }
+
+ message.textContent="Submitting...";
+
+ try{
+  const response=await fetch(
+   "https://agro-science-animal-health.agrosince8.workers.dev/products/request",
+   {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(data)
+   }
+  );
+  const result=await response.json();
+  message.textContent=result.success?
+   "Request submitted. Status: Pending":
+   result.message;
+ }catch(error){
+  message.textContent="Server connection error";
+ }
+}
+</script>
+</body>
+</html>
