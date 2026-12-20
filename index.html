@@ -7,94 +7,64 @@
 
 <style>
 *{box-sizing:border-box}
-
 body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#f1f5f2;
- color:#183b2b;
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f1f5f1;
+  color:#183b2a;
 }
-
 header{
- background:#08783f;
- color:white;
- text-align:center;
- padding:30px 12px;
+  background:#087a43;
+  color:white;
+  text-align:center;
+  padding:28px 15px;
 }
-
-header h1{
- margin:0;
- font-size:23px;
-}
-
-header p{margin-bottom:0}
-
-nav{
- display:flex;
- justify-content:center;
- flex-wrap:wrap;
- gap:8px;
- background:white;
- padding:12px;
-}
-
-button{
- background:#08783f;
- color:white;
- border:0;
- padding:12px 17px;
- border-radius:6px;
- cursor:pointer;
-}
-
-button:hover{background:#065c30}
-
+header h1{margin:0;font-size:25px}
+header p{margin:8px 0 0}
 .container{
- max-width:700px;
- margin:20px auto;
- padding:15px;
+  max-width:600px;
+  margin:30px auto;
+  padding:20px;
 }
-
 .card{
- background:white;
- padding:20px;
- margin-bottom:16px;
- border-radius:10px;
- box-shadow:0 2px 9px #0001;
+  background:white;
+  padding:22px;
+  border-radius:15px;
+  box-shadow:0 3px 15px #0001;
 }
-
-input,select,textarea{
- width:100%;
- padding:12px;
- margin:8px 0 14px;
- border:1px solid #ccc;
- border-radius:6px;
+input{
+  width:100%;
+  padding:15px;
+  border:1px solid #bbb;
+  border-radius:8px;
+  font-size:16px;
+  margin:12px 0;
 }
-
-label{font-weight:bold}
-
-.hidden{display:none}
-
-.result{
- padding:14px;
- background:#e9f7ed;
- border-radius:7px;
- margin-top:14px;
- overflow-wrap:anywhere;
+button{
+  width:100%;
+  padding:14px;
+  background:#087a43;
+  color:white;
+  border:0;
+  border-radius:8px;
+  font-size:17px;
 }
-
+#result{margin-top:20px}
+.success{
+  background:#e3f7e9;
+  border:1px solid #31a35b;
+  padding:15px;
+  border-radius:10px;
+}
 .error{
- background:#ffeded;
- color:#a00000;
- padding:12px;
- border-radius:7px;
- margin-top:12px;
+  background:#ffe8e8;
+  padding:15px;
+  border-radius:10px;
 }
-
 footer{
- text-align:center;
- padding:20px;
- color:#777;
+  text-align:center;
+  padding:20px;
+  color:#777;
 }
 </style>
 </head>
@@ -102,82 +72,24 @@ footer{
 <body>
 
 <header>
-<h1>AGRO SCIENCE ANIMAL HEALTH</h1>
-<p>Veterinary Medicine & Product Verification</p>
-<p>বিশ্বস্ত পশু চিকিৎসা পণ্য</p>
+<h1>Agro Science Animal Health</h1>
+<p>বিশ্বস্ত পশু ও পোল্ট্রি স্বাস্থ্যসেবা</p>
+<p>Trusted Veterinary Healthcare</p>
 </header>
 
-<nav>
-<button onclick="showPage('home')">Home</button>
-<button onclick="showPage('verify')">Verify Product</button>
-<button onclick="showPage('employee')">Employee</button>
-<button onclick="showPage('login')">Login</button>
-</nav>
-
 <div class="container">
+<div class="card">
 
-<section id="home" class="card">
-<h2>Welcome</h2>
-<p>Welcome to Agro Science Animal Health.</p>
-<p>আমাদের Veterinary Medicine-এর তথ্য এবং আসল পণ্য যাচাই করুন।</p>
-<button onclick="showPage('verify')">
-Verify Your Product
-</button>
-</section>
+<h2>পণ্য যাচাই করুন</h2>
+<p>Enter Product Barcode to Verify</p>
 
-<section id="verify" class="card hidden">
-<h2>Product Verification</h2>
+<input id="barcode" placeholder="Enter Barcode">
 
-<label>Enter Product Barcode</label>
-<input id="barcode" placeholder="Enter barcode number">
+<button onclick="verifyProduct()">Verify Product</button>
 
-<button onclick="verifyProduct()">Verify Now</button>
+<div id="result"></div>
 
-<div id="verifyResult"></div>
-</section>
-
-<section id="employee" class="card hidden">
-<h2>Employee Product Submission</h2>
-
-<label>Product Name</label>
-<input id="productName" placeholder="Product name">
-
-<label>Category</label>
-<select id="category">
-<option value="Poultry Medicine">Poultry Medicine</option>
-<option value="Cattle Medicine">Cattle Medicine</option>
-</select>
-
-<label>Composition</label>
-<textarea id="composition" placeholder="Product composition"></textarea>
-
-<label>Barcode</label>
-<input id="newBarcode" placeholder="Unique barcode">
-
-<label>Details</label>
-<textarea id="details" placeholder="Product details"></textarea>
-
-<button onclick="addProduct()">Submit For Approval</button>
-
-<div id="addResult"></div>
-</section>
-
-<section id="login" class="card hidden">
-<h2>Account Login</h2>
-
-<p>Admin ও Employee Login ব্যবস্থা পরবর্তী ধাপে যুক্ত করা হবে।</p>
-
-<label>Email</label>
-<input type="email" id="email" placeholder="Email address">
-
-<label>Password</label>
-<input type="password" id="password" placeholder="Password">
-
-<button onclick="login()">Login</button>
-
-<div id="loginResult"></div>
-</section>
-
+</div>
 </div>
 
 <footer>
@@ -185,148 +97,48 @@ Verify Your Product
 </footer>
 
 <script>
+async function verifyProduct(){
+ const barcode=document.getElementById("barcode").value.trim();
+ const result=document.getElementById("result");
 
-const API_URL =
-"https://agro-science-animal-health.agrosince8.workers.dev";
+ if(!barcode){
+   result.innerHTML='<div class="error">Barcode লিখুন</div>';
+   return;
+ }
 
-function showPage(page){
+ result.innerHTML="Checking...";
 
- document.querySelectorAll('.container section')
- .forEach(section=>section.classList.add('hidden'));
+ try{
+   const response=await fetch(
+    "https://agro-science-animal-health.agrosince8.workers.dev/verify?barcode="+encodeURIComponent(barcode)
+   );
 
- document.getElementById(page).classList.remove('hidden');
+   const data=await response.json();
 
+   if(data.genuine && data.product){
+     const p=data.product;
+     result.innerHTML=`
+      <div class="success">
+       <h3>✓ Genuine Product</h3>
+       <p><b>Product:</b> ${escapeHTML(p.name)}</p>
+       <p><b>Category:</b> ${escapeHTML(p.category)}</p>
+       <p><b>Composition:</b> ${escapeHTML(p.composition||"")}</p>
+       <p><b>Barcode:</b> ${escapeHTML(p.barcode)}</p>
+       <p><b>Details:</b> ${escapeHTML(p.details||"")}</p>
+      </div>`;
+   }else{
+     result.innerHTML='<div class="error">পণ্যটি পাওয়া যায়নি। Genuine নয় বা ডেটাবেজে নেই।</div>';
+   }
+ }catch(e){
+   result.innerHTML='<div class="error">Server connection error. আবার চেষ্টা করুন।</div>';
+ }
 }
 
 function escapeHTML(value){
-
- return String(value ?? '').replace(/[&<>"']/g,c=>({
- '&':'&amp;',
- '<':'&lt;',
- '>':'&gt;',
- '"':'&quot;',
- "'":'&#39;'
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
  }[c]));
-
 }
-
-async function verifyProduct(){
-
- const barcode =
- document.getElementById('barcode').value.trim();
-
- const result =
- document.getElementById('verifyResult');
-
- if(!barcode){
-  result.innerHTML='<div class="error">Please enter barcode.</div>';
-  return;
- }
-
- result.textContent="Checking product...";
-
- try{
-
-  const response=await fetch(
-   API_URL+"/verify?barcode="+encodeURIComponent(barcode)
-  );
-
-  const data=await response.json();
-
-  if(!response.ok || !data.genuine || !data.product){
-   result.innerHTML=
-   '<div class="error">Product is not verified. পণ্যটি আসল হিসেবে যাচাই হয়নি।</div>';
-   return;
-  }
-
-  const p=data.product;
-
-  result.innerHTML=`
-   <div class="result">
-    <h3>✓ Genuine Product Verified</h3>
-    <p><b>Product:</b> ${escapeHTML(p.name)}</p>
-    <p><b>Barcode:</b> ${escapeHTML(p.barcode)}</p>
-    <p><b>Category:</b> ${escapeHTML(p.category)}</p>
-    <p><b>Composition:</b> ${escapeHTML(p.composition)}</p>
-    <p><b>Details:</b> ${escapeHTML(p.details)}</p>
-   </div>
-  `;
-
- }catch(error){
-
-  result.innerHTML=
-  '<div class="error">Connection error. Please try again.</div>';
-
- }
-
-}
-
-async function addProduct(){
-
- const result=document.getElementById('addResult');
-
- const product={
-  name:document.getElementById('productName').value.trim(),
-  category:document.getElementById('category').value,
-  composition:document.getElementById('composition').value.trim(),
-  barcode:document.getElementById('newBarcode').value.trim(),
-  details:document.getElementById('details').value.trim()
- };
-
- if(!product.name || !product.barcode){
-  result.innerHTML=
-  '<div class="error">Product name and barcode are required.</div>';
-  return;
- }
-
- result.textContent="Submitting product...";
-
- try{
-
-  const response=await fetch(
-   API_URL+"/products/request",
-   {
-    method:"POST",
-    headers:{
-     "Content-Type":"application/json"
-    },
-    body:JSON.stringify(product)
-   }
-  );
-
-  const data=await response.json();
-
-  if(!response.ok || !data.success){
-   throw new Error(data.message || "Submission failed");
-  }
-
-  result.innerHTML=
-  '<div class="result"><h3>✓ Submitted Successfully</h3><p>Your product is Pending Admin Approval.</p></div>';
-
-  document.getElementById('productName').value='';
-  document.getElementById('composition').value='';
-  document.getElementById('newBarcode').value='';
-  document.getElementById('details').value='';
-
- }catch(error){
-
-  result.innerHTML=
-  '<div class="error">Submission failed: '+
-  escapeHTML(error.message)+'</div>';
-
- }
-
-}
-
-function login(){
-
- document.getElementById('loginResult').innerHTML=
- '<div class="error">Login system is not connected yet.</div>';
-
-}
-
-showPage('home');
-
 </script>
 
 </body>
