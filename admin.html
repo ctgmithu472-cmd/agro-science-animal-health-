@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Panel - Agro Science Animal Health</title>
+<title>Agro Science Animal Health</title>
 <style>
 body{font-family:Arial;background:#f1f5f1;margin:0;color:#183b2a}
 header{background:#087a43;color:white;text-align:center;padding:22px}
@@ -11,14 +12,17 @@ main{max-width:600px;margin:25px auto;padding:15px}
 .card{background:white;padding:20px;border-radius:12px}
 input,textarea,select{width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;border:1px solid #bbb;border-radius:7px;font-size:16px}
 button{background:#087a43;color:white;padding:13px;border:0;border-radius:7px;width:100%;font-size:16px}
-img{max-width:100%;max-height:180px;display:none;margin:10px 0}
+img{max-width:100%;max-height:180px;margin:10px 0;object-fit:contain}
+#message{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
+
 <header>
 <h2>Agro Science Animal Health</h2>
-<p>Admin Panel</p>
+<p>Product Submission</p>
 </header>
+
 <main>
 <div class="card">
 <h3>নতুন পণ্য যোগ করুন</h3>
@@ -48,62 +52,164 @@ img{max-width:100%;max-height:180px;display:none;margin:10px 0}
 <textarea id="details" placeholder="Product details"></textarea>
 
 <label>Product Image</label>
-<input id="photo" type="file" accept="image/*">
-<img id="preview">
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
 
-<button onclick="submitProduct()">Submit for Approval</button>
+<img id="preview" alt="Product preview" hidden>
+
+<button id="submitBtn" onclick="submitProduct()">
+Submit for Approval
+</button>
+
 <p id="message"></p>
 </div>
 </main>
 
 <script>
-const photo=document.getElementById("photo");
-photo.addEventListener("change",()=>{
- const file=photo.files[0];
- const preview=document.getElementById("preview");
- if(file){
-  preview.src=URL.createObjectURL(file);
-  preview.style.display="block";
- }
+const API =
+"https://agro-science-animal-health.agrosince8.workers.dev";
+
+const photo = document.getElementById("photo");
+const preview = document.getElementById("preview");
+const message = document.getElementById("message");
+const submitBtn = document.getElementById("submitBtn");
+
+let imageData = "";
+
+photo.addEventListener("change", async () => {
+  imageData = "";
+  preview.hidden = true;
+
+  const file = photo.files[0];
+  if (!file) return;
+
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
+    message.textContent = "JPG, PNG অথবা WEBP ছবি নির্বাচন করুন";
+    photo.value = "";
+    return;
+  }
+
+  if (file.size > 8 * 1024 * 1024) {
+    message.textContent = "ছবিটি ৮ MB-এর কম হতে হবে";
+    photo.value = "";
+    return;
+  }
+
+  message.textContent = "ছবি প্রস্তুত হচ্ছে...";
+
+  try {
+    imageData = await compressImage(file);
+
+    if (imageData.length > 180000) {
+      throw new Error("ছবিটি আরও ছোট করতে হবে");
+    }
+
+    preview.src = imageData;
+    preview.hidden = false;
+    message.textContent = "ছবি প্রস্তুত হয়েছে";
+  } catch (error) {
+    imageData = "";
+    photo.value = "";
+    message.textContent = error.message;
+  }
 });
 
-async function submitProduct(){
- const data={
-  name:document.getElementById("name").value.trim(),
-  category:document.getElementById("category").value,
-  composition:document.getElementById("composition").value.trim(),
-  barcode:document.getElementById("barcode").value.trim(),
-  batch_number:document.getElementById("batch").value.trim(),
-  expiry_date:document.getElementById("expiry").value,
-  details:document.getElementById("details").value.trim()
- };
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
 
- const message=document.getElementById("message");
+    reader.onerror = () => reject(new Error("ছবি পড়া যায়নি"));
 
- if(!data.name||!data.barcode){
-  message.textContent="Product Name এবং Barcode লিখুন";
-  return;
- }
+    reader.onload = () => {
+      const img = new Image();
 
- message.textContent="Submitting...";
+      img.onerror = () => reject(new Error("ছবি খোলা যায়নি"));
 
- try{
-  const response=await fetch(
-   "https://agro-science-animal-health.agrosince8.workers.dev/products/request",
-   {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(data)
-   }
-  );
-  const result=await response.json();
-  message.textContent=result.success?
-   "Request submitted. Status: Pending":
-   result.message;
- }catch(error){
-  message.textContent="Server connection error";
- }
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+
+        let width = img.width;
+        let height = img.height;
+        const maxSide = 700;
+
+        if (width > maxSide || height > maxSide) {
+          const scale = Math.min(
+            maxSide / width,
+            maxSide / height
+          );
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let quality = 0.65;
+        let output = canvas.toDataURL("image/jpeg", quality);
+
+        while (output.length > 180000 && quality > 0.25) {
+          quality -= 0.1;
+          output = canvas.toDataURL("image/jpeg", quality);
+        }
+
+        resolve(output);
+      };
+
+      img.src = reader.result;
+    };
+
+    reader.readAsDataURL(file);
+  });
+}
+
+async function submitProduct() {
+  if (submitBtn.disabled) return;
+
+  const data = {
+    name: document.getElementById("name").value.trim(),
+    category: document.getElementById("category").value,
+    composition: document.getElementById("composition").value.trim(),
+    barcode: document.getElementById("barcode").value.trim(),
+    batch_number: document.getElementById("batch").value.trim(),
+    expiry_date: document.getElementById("expiry").value,
+    details: document.getElementById("details").value.trim(),
+    image_data: imageData
+  };
+
+  if (!data.name || !data.barcode) {
+    message.textContent = "Product Name এবং Barcode লিখুন";
+    return;
+  }
+
+  submitBtn.disabled = true;
+  message.textContent = "Submitting...";
+
+  try {
+    const response = await fetch(API + "/products/request", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(data)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Submission failed");
+    }
+
+    message.textContent =
+      "সফল! Request ID: " + result.request_id +
+      " | Status: Pending Approval";
+
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    submitBtn.disabled = false;
+  }
 }
 </script>
+
 </body>
 </html>
