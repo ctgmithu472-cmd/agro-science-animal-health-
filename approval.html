@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Approval - Agro Science Animal Health</title>
+<style>
+body{font-family:Arial;background:#f1f5f1;color:#183b2a;margin:0}
+header{background:#087a43;color:white;text-align:center;padding:20px}
+main{max-width:700px;margin:20px auto;padding:15px}
+.card{background:white;padding:18px;border-radius:10px;margin:12px 0}
+input,button{width:100%;padding:12px;margin:8px 0;box-sizing:border-box}
+button{background:#087a43;color:white;border:0;border-radius:7px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+<h2>Agro Science Animal Health</h2>
+<p>Product Approval</p>
+</header>
+<main>
+<div class="card">
+<h3>Admin Login</h3>
+<input id="secret" type="password" placeholder="Admin Secret">
+<button onclick="loadRequests()">View Pending Requests</button>
+<p id="message"></p>
+</div>
+<div id="requests"></div>
+</main>
+
+<script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev";
+
+async function loadRequests(){
+ const secret=document.getElementById("secret").value;
+ const message=document.getElementById("message");
+ const area=document.getElementById("requests");
+
+ if(!secret){message.textContent="Admin Secret লিখুন";return;}
+
+ message.textContent="Loading...";
+ area.innerHTML="";
+
+ try{
+  const response=await fetch(API+"/admin/requests",{
+   headers:{"X-Admin-Secret":secret}
+  });
+  const result=await response.json();
+
+  if(!response.ok||!result.success) throw new Error(result.message||"Failed");
+
+  if(!result.requests.length){
+   message.textContent="কোনো Pending Request নেই";
+   return;
+  }
+
+  message.textContent="Pending Requests: "+result.requests.length;
+
+  result.requests.forEach(item=>{
+   const product=JSON.parse(item.request_data);
+   const card=document.createElement("div");
+   card.className="card";
+
+   const title=document.createElement("h3");
+   title.textContent=product.name||"Unnamed Product";
+
+   const details=document.createElement("pre");
+   details.textContent=
+    "Category: "+(product.category||"")+
+    "\nBarcode: "+(product.barcode||"")+
+    "\nComposition: "+(product.composition||"")+
+    "\nBatch: "+(product.batch_number||"")+
+    "\nExpiry: "+(product.expiry_date||"")+
+    "\nDetails: "+(product.details||"");
+
+   card.append(title,details);
+
+   if(product.image_data){
+    const img=document.createElement("img");
+    img.src=product.image_data;
+    img.style.maxWidth="180px";
+    card.appendChild(img);
+   }
+
+   const button=document.createElement("button");
+   button.textContent="Approve Product";
+   button.onclick=()=>approve(item.id,button);
+
+   card.appendChild(button);
+   area.appendChild(card);
+  });
+
+ }catch(error){
+  message.textContent=error.message;
+ }
+}
+
+async function approve(id,button){
+ const secret=document.getElementById("secret").value;
+ if(!confirm("এই পণ্যটি Approve করবেন?"))return;
+
+ button.disabled=true;
+ button.textContent="Approving...";
+
+ try{
+  const response=await fetch(API+"/admin/approve",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "X-Admin-Secret":secret
+   },
+   body:JSON.stringify({request_id:id})
+  });
+
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.message);
+
+  alert("Product Approved");
+  loadRequests();
+
+ }catch(error){
+  alert(error.message);
+  button.disabled=false;
+  button.textContent="Approve Product";
+ }
+}
+</script>
+</body>
+</html>
