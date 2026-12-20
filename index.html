@@ -189,10 +189,7 @@ async function verifyProduct(){
 
  result.textContent="Checking product...";
 
- try{
-  const response=await fetch(
-   API_URL+"/verify/"+encodeURIComponent(barcode)
-  );
+ API_URL+"/verify?barcode="+encodeURIComponent(barcode)
 
   const data=await response.json();
 
