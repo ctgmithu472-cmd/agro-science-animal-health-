@@ -1,1 +1,381 @@
 
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales - Agro Science Animal Health</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;font-family:Arial,sans-serif;background:#f1f5f1;color:#183b2a}
+header{background:#087a43;color:white;padding:18px;border-radius:12px;margin-bottom:15px}
+h2{margin:0 0 8px}
+h3{margin-top:0}
+.card{background:white;padding:15px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:7px;font-size:15px}
+button{background:#087a43;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#52645a}
+button.danger{background:#b42318}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.product{border:1px solid #ddd;padding:12px;border-radius:8px;margin:8px 0}
+.small{font-size:13px;color:#64746a}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+.tablewrap{overflow-x:auto}
+#message{padding:10px;border-radius:7px;margin:10px 0;display:none}
+#invoice{display:none}
+.total{font-size:20px;font-weight:bold}
+@media print{
+ body{background:white;padding:0}
+ body>*{display:none!important}
+ #invoice{display:block!important}
+ #invoice button{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Agro Science Animal Health</h2>
+বিক্রয় ও ইনভয়েস ম্যানেজমেন্ট
+</header>
+
+<div class="card">
+<h3>Admin Security</h3>
+<input id="secret" type="password" placeholder="Admin Secret লিখুন">
+<button onclick="loadProducts()">Login / পণ্য লোড করুন</button>
+<div class="small">আপনার Admin Secret কাউকে দেবেন না।</div>
+</div>
+
+<div id="message"></div>
+
+<div class="card">
+<h3>পণ্য ও বিক্রয়মূল্য</h3>
+<input id="search" placeholder="পণ্যের নাম বা Barcode লিখুন" oninput="showProducts()">
+<div id="products">প্রথমে Login করুন।</div>
+</div>
+
+<div class="card">
+<h3>বিক্রয়ের তালিকা</h3>
+<div class="row">
+<input id="customer" placeholder="Customer Name">
+<input id="phone" placeholder="Phone Number">
+</div>
+<div id="cart">কোনো পণ্য যোগ করা হয়নি।</div>
+<label>Discount (টাকা)</label>
+<input id="discount" type="number" min="0" value="0" oninput="renderCart()">
+<div class="total" id="grandTotal">Total: ৳0</div>
+<button id="sellBtn" onclick="createSale()">বিক্রয় সম্পন্ন ও Invoice তৈরি</button>
+</div>
+
+<div class="card">
+<h3>আগের বিক্রয় / Invoice</h3>
+<button class="secondary" onclick="loadSales()">Invoice List দেখুন</button>
+<div id="salesList"></div>
+</div>
+
+<div id="invoice" class="card">
+<h2>Agro Science Animal Health</h2>
+<h3>Sales Invoice</h3>
+<div id="invoiceInfo"></div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>পণ্য</th><th>পরিমাণ</th><th>দাম</th><th>মোট</th></tr></thead>
+<tbody id="invoiceItems"></tbody>
+</table>
+</div>
+<h3 id="invoiceTotal"></h3>
+<button onclick="window.print()">Print Invoice</button>
+<button class="secondary" onclick="document.getElementById('invoice').style.display='none'">বন্ধ করুন</button>
+</div>
+
+<script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev";
+
+let products=[];
+let cart=[];
+let currentInvoice=null;
+
+function secret(){
+ return document.getElementById("secret").value.trim();
+}
+
+function headers(){
+ return {
+  "Content-Type":"application/json",
+  "X-Admin-Secret":secret()
+ };
+}
+
+function message(text,error=false){
+ const box=document.getElementById("message");
+ box.style.display="block";
+ box.style.background=error?"#fee2e2":"#dcfce7";
+ box.style.color=error?"#991b1b":"#166534";
+ box.textContent=text;
+}
+
+async function api(path,options={}){
+ const response=await fetch(API+path,{
+  ...options,
+  headers:{...headers(),...(options.headers||{})}
+ });
+ const data=await response.json();
+ if(!response.ok || data.success===false){
+  throw new Error(data.message||data.error||"Request failed");
+ }
+ return data;
+}
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function money(value){
+ return "৳"+Number(value||0).toFixed(2);
+}
+
+async function loadProducts(){
+ if(!secret()){
+  message("Admin Secret লিখুন।",true);
+  return;
+ }
+ try{
+  const data=await api("/admin/sales/products");
+  products=data.products||[];
+  showProducts();
+  message("পণ্যের তালিকা লোড হয়েছে।");
+ }catch(e){
+  message("পণ্য লোড হয়নি: "+e.message,true);
+ }
+}
+
+function showProducts(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const list=products.filter(p=>
+  String(p.name||"").toLowerCase().includes(q)||
+  String(p.barcode||"").toLowerCase().includes(q)
+ );
+ const box=document.getElementById("products");
+ if(!list.length){
+  box.textContent="কোনো পণ্য পাওয়া যায়নি।";
+  return;
+ }
+ box.innerHTML=list.map((p,i)=>`
+  <div class="product">
+   <b>${safe(p.name)}</b>
+   <div class="small">Barcode: ${safe(p.barcode)}</div>
+   <div>Stock: ${safe(p.stock??p.quantity??0)} ${safe(p.unit||"pcs")}</div>
+   <div>বর্তমান দাম: ${money(p.sale_price)}</div>
+   <div class="row">
+    <input type="number" min="0" step="0.01"
+     id="price${i}" value="${Number(p.sale_price||0)}"
+     placeholder="বিক্রয়মূল্য">
+    <button onclick="updatePrice(${i})">দাম Save</button>
+   </div>
+   <button onclick="addToCart(${i})">বিক্রয়ের তালিকায় যোগ করুন</button>
+  </div>
+ `).join("");
+}
+
+async function updatePrice(i){
+ const p=products[i];
+ const price=Number(document.getElementById("price"+i).value);
+ if(!Number.isFinite(price)||price<=0){
+  message("সঠিক বিক্রয়মূল্য লিখুন।",true);
+  return;
+ }
+ try{
+  await api("/admin/product/price",{
+   method:"POST",
+   body:JSON.stringify({
+    barcode:p.barcode,
+    sale_price:price
+   })
+  });
+  p.sale_price=price;
+  message("বিক্রয়মূল্য আপডেট হয়েছে।");
+  showProducts();
+ }catch(e){
+  message("দাম আপডেট হয়নি: "+e.message,true);
+ }
+}
+
+function addToCart(i){
+ const p=products[i];
+ const stock=Number(p.stock??p.quantity??0);
+ if(stock<=0){
+  message("এই পণ্যের স্টক নেই।",true);
+  return;
+ }
+ if(Number(p.sale_price||0)<=0){
+  message("আগে পণ্যের বিক্রয়মূল্য Save করুন।",true);
+  return;
+ }
+ const old=cart.find(x=>x.barcode===p.barcode);
+ if(old){
+  if(old.quantity+1>stock){
+   message("স্টকের চেয়ে বেশি বিক্রি করা যাবে না।",true);
+   return;
+  }
+  old.quantity++;
+ }else{
+  cart.push({
+   barcode:p.barcode,
+   name:p.name,
+   quantity:1,
+   unit:p.unit||"pcs",
+   unit_price:Number(p.sale_price),
+   stock:stock
+  });
+ }
+ renderCart();
+ message("পণ্য বিক্রয়ের তালিকায় যোগ হয়েছে।");
+}
+
+function renderCart(){
+ const box=document.getElementById("cart");
+ if(!cart.length){
+  box.textContent="কোনো পণ্য যোগ করা হয়নি।";
+  document.getElementById("grandTotal").textContent="Total: ৳0";
+  return;
+ }
+ box.innerHTML=cart.map((p,i)=>`
+  <div class="product">
+   <b>${safe(p.name)}</b>
+   <div class="small">${safe(p.barcode)}</div>
+   <div class="row">
+    <input type="number" min="0.01" step="0.01"
+     max="${p.stock}" value="${p.quantity}"
+     onchange="changeQty(${i},this.value)">
+    <div style="padding:12px">${money(p.unit_price*p.quantity)}</div>
+    <button class="danger" onclick="removeItem(${i})">বাদ দিন</button>
+   </div>
+  </div>
+ `).join("");
+ const subtotal=cart.reduce((s,p)=>s+p.quantity*p.unit_price,0);
+ const discount=Math.max(0,Number(document.getElementById("discount").value)||0);
+ document.getElementById("grandTotal").textContent=
+  "Total: "+money(Math.max(0,subtotal-discount));
+}
+
+function changeQty(i,value){
+ const qty=Number(value);
+ if(!Number.isFinite(qty)||qty<=0||qty>cart[i].stock){
+  message("সঠিক পরিমাণ দিন। স্টক: "+cart[i].stock,true);
+  renderCart();
+  return;
+ }
+ cart[i].quantity=qty;
+ renderCart();
+}
+
+function removeItem(i){
+ cart.splice(i,1);
+ renderCart();
+}
+
+async function createSale(){
+ if(!secret()){
+  message("Admin Secret লিখুন।",true);
+  return;
+ }
+ if(!cart.length){
+  message("আগে পণ্য যোগ করুন।",true);
+  return;
+ }
+ const discount=Number(document.getElementById("discount").value)||0;
+ const subtotal=cart.reduce((s,p)=>s+p.quantity*p.unit_price,0);
+ if(discount<0||discount>subtotal){
+  message("Discount সঠিকভাবে লিখুন।",true);
+  return;
+ }
+ const btn=document.getElementById("sellBtn");
+ btn.disabled=true;
+ try{
+  const data=await api("/admin/sales/create",{
+   method:"POST",
+   body:JSON.stringify({
+    customer_name:document.getElementById("customer").value.trim(),
+    customer_phone:document.getElementById("phone").value.trim(),
+    discount:discount,
+    items:cart.map(p=>({
+     barcode:p.barcode,
+     quantity:p.quantity
+    }))
+   })
+  });
+  if(!data.invoice_number){
+   throw new Error("Invoice number পাওয়া যায়নি।");
+  }
+  message("বিক্রয় সফল হয়েছে। Invoice তৈরি হয়েছে।");
+  cart=[];
+  document.getElementById("customer").value="";
+  document.getElementById("phone").value="";
+  document.getElementById("discount").value="0";
+  renderCart();
+  await loadProducts();
+  await viewInvoice(data.invoice_number);
+  loadSales();
+ }catch(e){
+  message("বিক্রয় সম্পন্ন হয়নি: "+e.message,true);
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+async function loadSales(){
+ try{
+  const data=await api("/admin/sales");
+  const list=data.sales||[];
+  document.getElementById("salesList").innerHTML=list.length?
+   list.map(s=>`
+    <div class="product">
+     <b>${safe(s.invoice_number)}</b>
+     <div>${safe(s.customer_name||"Customer")}</div>
+     <div>${money(s.total)}</div>
+     <button class="secondary" onclick="viewInvoice('${encodeURIComponent(s.invoice_number)}')">Invoice দেখুন</button>
+    </div>
+   `).join(""):"কোনো Invoice পাওয়া যায়নি।";
+ }catch(e){
+  message("Invoice List লোড হয়নি: "+e.message,true);
+ }
+}
+
+async function viewInvoice(invoice){
+ try{
+  const data=await api("/admin/sales/invoice?invoice="+encodeURIComponent(decodeURIComponent(invoice)));
+  const sale=data.sale||data.invoice||data;
+  const items=data.items||sale.items||[];
+  document.getElementById("invoiceInfo").innerHTML=`
+   <p>Invoice: <b>${safe(sale.invoice_number||invoice)}</b></p>
+   <p>Customer: ${safe(sale.customer_name||"")}</p>
+   <p>Phone: ${safe(sale.customer_phone||"")}</p>
+   <p>Date: ${safe(sale.created_at||"")}</p>
+  `;
+  document.getElementById("invoiceItems").innerHTML=items.map(p=>`
+   <tr>
+    <td>${safe(p.product_name||p.name)}</td>
+    <td>${safe(p.quantity)} ${safe(p.unit||"")}</td>
+    <td>${money(p.unit_price)}</td>
+    <td>${money(p.line_total)}</td>
+   </tr>
+  `).join("");
+  document.getElementById("invoiceTotal").textContent=
+   "মোট: "+money(sale.total);
+  document.getElementById("invoice").style.display="block";
+  document.getElementById("invoice").scrollIntoView();
+ }catch(e){
+  message("Invoice খোলা যায়নি: "+e.message,true);
+ }
+}
+
+</script>
+</body>
+</html>
