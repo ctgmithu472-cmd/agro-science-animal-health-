@@ -1,1 +1,197 @@
 
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Reports - Agro Science Animal Health</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;font-family:Arial,sans-serif;background:#f1f5f1;color:#183b2a}
+header{background:#087a43;color:white;padding:18px;border-radius:12px;margin-bottom:15px}
+.card{background:white;padding:15px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+input,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:7px;font-size:15px}
+button{background:#087a43;color:white;border:0;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#e8f5ec;padding:15px;border-radius:9px}
+.stat small{display:block;color:#52645a}
+.stat b{font-size:21px;display:block;margin-top:7px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}
+.tablewrap{overflow-x:auto}
+#message{padding:10px;margin:10px 0;display:none;border-radius:7px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Agro Science Animal Health</h2>
+Business Reports / ব্যবসায়িক রিপোর্ট
+</header>
+
+<div class="card">
+<h3>Admin Login</h3>
+<input type="password" id="secret" placeholder="Admin Secret লিখুন">
+<button onclick="loadReports()">রিপোর্ট দেখুন</button>
+<div id="message"></div>
+</div>
+
+<div class="card">
+<h3>Sales Summary</h3>
+<div class="grid">
+<div class="stat">
+<small>মোট বিক্রয়</small>
+<b id="totalSales">৳0</b>
+</div>
+<div class="stat">
+<small>আজকের বিক্রয়</small>
+<b id="todaySales">৳0</b>
+</div>
+<div class="stat">
+<small>মোট Invoice</small>
+<b id="invoiceCount">0</b>
+</div>
+<div class="stat">
+<small>আজকের Invoice</small>
+<b id="todayCount">0</b>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Invoice History</h3>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Invoice</th>
+<th>Customer</th>
+<th>Total</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody id="invoiceRows">
+<tr><td colspan="4">Login করুন।</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>Stock Report</h3>
+<button onclick="loadStock()">Stock Report Reload</button>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>পণ্য</th>
+<th>Barcode</th>
+<th>Stock</th>
+</tr>
+</thead>
+<tbody id="stockRows">
+<tr><td colspan="3">Stock লোড হয়নি।</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev/";
+
+function safe(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function money(v){
+ return "৳"+Number(v||0).toFixed(2);
+}
+
+function headers(){
+ return {
+  "Content-Type":"application/json",
+  "X-Admin-Secret":document.getElementById("secret").value.trim()
+ };
+}
+
+async function api(path){
+ const r=await fetch(API+path,{headers:headers()});
+ const d=await r.json();
+ if(!r.ok||d.success===false){
+  throw new Error(d.message||d.error||"API Error");
+ }
+ return d;
+}
+
+function showMessage(t,error=false){
+ const el=document.getElementById("message");
+ el.style.display="block";
+ el.style.background=error?"#fee2e2":"#dcfce7";
+ el.style.color=error?"#991b1b":"#166534";
+ el.textContent=t;
+}
+
+async function loadReports(){
+ if(!headers()["X-Admin-Secret"]){
+  showMessage("Admin Secret লিখুন।",true);
+  return;
+ }
+ try{
+  const d=await api("admin/sales");
+  const sales=d.sales||[];
+  const today=new Date().toLocaleDateString("en-CA");
+
+  const total=sales.reduce((s,x)=>s+Number(x.total||0),0);
+  const todayList=sales.filter(x=>{
+   if(!x.created_at)return false;
+   return new Date(x.created_at.replace(" ","T")+"Z")
+    .toLocaleDateString("en-CA",{timeZone:"Asia/Dhaka"})===today;
+  });
+  const todayTotal=todayList.reduce((s,x)=>s+Number(x.total||0),0);
+
+  document.getElementById("totalSales").textContent=money(total);
+  document.getElementById("todaySales").textContent=money(todayTotal);
+  document.getElementById("invoiceCount").textContent=sales.length;
+  document.getElementById("todayCount").textContent=todayList.length;
+
+  document.getElementById("invoiceRows").innerHTML=sales.length?
+   sales.map(x=>`
+    <tr>
+     <td>${safe(x.invoice_number)}</td>
+     <td>${safe(x.customer_name||"Customer")}</td>
+     <td>${money(x.total)}</td>
+     <td>${safe(x.created_at||"")}</td>
+    </tr>
+   `).join(""):'<tr><td colspan="4">কোনো বিক্রয় নেই।</td></tr>';
+
+  showMessage("Sales Report লোড হয়েছে।");
+  await loadStock();
+ }catch(e){
+  showMessage("Report Error: "+e.message,true);
+ }
+}
+
+async function loadStock(){
+ try{
+  const d=await api("admin/stock");
+  const list=d.products||d.stock||[];
+  document.getElementById("stockRows").innerHTML=list.length?
+   list.map(p=>`
+    <tr>
+     <td>${safe(p.name)}</td>
+     <td>${safe(p.barcode)}</td>
+     <td>${safe(p.quantity??p.stock??0)} ${safe(p.unit||"pcs")}</td>
+    </tr>
+   `).join(""):'<tr><td colspan="3">Stock পাওয়া যায়নি।</td></tr>';
+ }catch(e){
+  document.getElementById("stockRows").innerHTML=
+   '<tr><td colspan="3">Stock লোড হয়নি: '+safe(e.message)+'</td></tr>';
+ }
+}
+</script>
+</body>
+</html>
