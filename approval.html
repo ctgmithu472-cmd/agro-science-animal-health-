@@ -1,23 +1,78 @@
-
+```html
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agro Science Animal Health - Admin</title>
+
 <style>
-body{font-family:Arial;background:#f1f5f1;color:#183b2a;margin:0}
-header{background:#087a43;color:white;text-align:center;padding:20px}
-main{max-width:750px;margin:20px auto;padding:15px}
-.card{background:white;padding:16px;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}
-input,button{width:100%;padding:12px;margin:7px 0;box-sizing:border-box}
-button{background:#087a43;color:white;border:0;border-radius:7px;cursor:pointer}
+body{
+ font-family:Arial,sans-serif;
+ background:#f1f5f1;
+ color:#183b2a;
+ margin:0;
+}
+header{
+ background:#087a43;
+ color:white;
+ text-align:center;
+ padding:20px;
+}
+main{
+ max-width:750px;
+ margin:20px auto;
+ padding:15px;
+}
+.card{
+ background:white;
+ padding:16px;
+ border-radius:10px;
+ margin:12px 0;
+ overflow-wrap:anywhere;
+}
+input,button{
+ width:100%;
+ padding:12px;
+ margin:7px 0;
+ box-sizing:border-box;
+}
+button{
+ background:#087a43;
+ color:white;
+ border:0;
+ border-radius:7px;
+ cursor:pointer;
+}
 .delete{background:#c62828}
-img{max-width:160px;display:block;margin:10px 0}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.small-btn{background:#245b9a}
+pre{
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
 h3{margin-top:0}
+.codebox{
+ border:1px solid #ddd;
+ border-radius:8px;
+ padding:12px;
+ margin-top:15px;
+ text-align:center;
+ background:#fff;
+}
+.codebox svg{
+ max-width:100%;
+ height:auto;
+}
+.qrbox canvas{
+ max-width:100%;
+ height:auto;
+}
 </style>
+
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
+
 <body>
 
 <header>
@@ -44,6 +99,7 @@ h3{margin-top:0}
 
 <script>
 const API="https://agro-science-animal-health.agrosince8.workers.dev";
+const SITE="https://ctgmithu472-cmd.github.io/agro-science-animal-health-/";
 
 function adminHeaders(){
  return {
@@ -79,7 +135,6 @@ async function loadRequests(){
  const response=await fetch(API+"/admin/requests",{
   headers:adminHeaders()
  });
-
  const result=await response.json();
 
  if(!response.ok||!result.success){
@@ -113,6 +168,7 @@ async function loadRequests(){
   if(product.image_data){
    const img=document.createElement("img");
    img.src=product.image_data;
+   img.style.maxWidth="160px";
    card.appendChild(img);
   }
 
@@ -137,7 +193,6 @@ async function loadProducts(){
  const response=await fetch(API+"/admin/products",{
   headers:adminHeaders()
  });
-
  const result=await response.json();
 
  if(!response.ok||!result.success){
@@ -149,12 +204,12 @@ async function loadProducts(){
   return;
  }
 
- result.products.forEach(product=>{
+ result.products.forEach((product,index)=>{
   const card=document.createElement("div");
   card.className="card";
 
   const title=document.createElement("h3");
-  title.textContent=product.name;
+  title.textContent=product.name||"Unnamed Product";
 
   const details=document.createElement("pre");
   details.textContent=
@@ -165,13 +220,164 @@ async function loadProducts(){
    "\nExpiry: "+(product.expiry_date||"")+
    "\nDetails: "+(product.details||"");
 
+  card.append(title,details);
+
+  const codeBox=document.createElement("div");
+  codeBox.className="codebox";
+
+  const barcodeTitle=document.createElement("h3");
+  barcodeTitle.textContent="Product Barcode";
+
+  const barcodeSvg=document.createElementNS(
+   "http://www.w3.org/2000/svg","svg"
+  );
+  barcodeSvg.id="barcode-"+index;
+
+  codeBox.append(barcodeTitle,barcodeSvg);
+
+  const qrTitle=document.createElement("h3");
+  qrTitle.textContent="Product QR Code";
+
+  const qrBox=document.createElement("div");
+  qrBox.className="qrbox";
+  qrBox.id="qr-"+index;
+
+  codeBox.append(qrTitle,qrBox);
+
+  const barcodeText=String(product.barcode||"").trim();
+
+  if(barcodeText){
+   try{
+    JsBarcode(barcodeSvg,barcodeText,{
+     format:"CODE128",
+     width:2,
+     height:70,
+     displayValue:true,
+     margin:10
+    });
+
+    const qrUrl=SITE+"?barcode="+encodeURIComponent(barcodeText);
+
+    new QRCode(qrBox,{
+     text:qrUrl,
+     width:180,
+     height:180,
+     correctLevel:QRCode.CorrectLevel.H
+    });
+
+   }catch(error){
+    const errorText=document.createElement("p");
+    errorText.textContent="Code তৈরি করা যায়নি: "+error.message;
+    codeBox.appendChild(errorText);
+   }
+  }else{
+   qrBox.textContent="Barcode নেই";
+  }
+
+  const downloadBarcode=document.createElement("button");
+  downloadBarcode.textContent="Download Barcode";
+  downloadBarcode.className="small-btn";
+  downloadBarcode.onclick=()=>saveBarcode(barcodeSvg,barcodeText);
+
+  const downloadQR=document.createElement("button");
+  downloadQR.textContent="Download QR Code";
+  downloadQR.className="small-btn";
+  downloadQR.onclick=()=>saveQR(qrBox,barcodeText);
+
+  const printButton=document.createElement("button");
+  printButton.textContent="Print Barcode + QR Code";
+  printButton.onclick=()=>printCodes(barcodeSvg,qrBox,product);
+
   const deleteButton=document.createElement("button");
   deleteButton.textContent="Delete Approved Product";
   deleteButton.className="delete";
   deleteButton.onclick=()=>deleteProduct(product.barcode);
 
-  card.append(title,details,deleteButton);
+  card.append(
+   codeBox,
+   downloadBarcode,
+   downloadQR,
+   printButton,
+   deleteButton
+  );
+
   area.appendChild(card);
+ });
+}
+
+function saveBarcode(svg,barcode){
+ const data=new XMLSerializer().serializeToString(svg);
+ const blob=new Blob([data],{type:"image/svg+xml"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=barcode+"-barcode.svg";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+function saveQR(box,barcode){
+ const canvas=box.querySelector("canvas");
+ if(!canvas){
+  alert("QR Code তৈরি হয়নি");
+  return;
+ }
+ const a=document.createElement("a");
+ a.href=canvas.toDataURL("image/png");
+ a.download=barcode+"-QR.png";
+ a.click();
+}
+
+function printCodes(svg,qrBox,product){
+ const canvas=qrBox.querySelector("canvas");
+ if(!canvas){
+  alert("QR Code তৈরি হয়নি");
+  return;
+ }
+
+ const qrImage=canvas.toDataURL("image/png");
+ const barcodeImage=new XMLSerializer().serializeToString(svg);
+ const win=window.open("","_blank");
+
+ if(!win){
+  alert("Browser-এর Pop-up অনুমতি দিন");
+  return;
+ }
+
+ win.document.write(`
+ <!DOCTYPE html>
+ <html>
+ <head>
+ <title>Product Codes</title>
+ <style>
+ body{text-align:center;font-family:Arial;padding:20px}
+ svg{max-width:100%;height:auto}
+ img{width:180px}
+ </style>
+ </head>
+ <body>
+ <h2>${safeText(product.name||"Product")}</h2>
+ <p>${safeText(product.barcode||"")}</p>
+ ${barcodeImage}
+ <h3>QR Code</h3>
+ <img src="${qrImage}">
+ <script>
+ window.onload=function(){window.print();}
+ <\/script>
+ </body>
+ </html>`);
+ win.document.close();
+}
+
+function safeText(value){
+ return String(value).replace(/[&<>"']/g,function(ch){
+  return {
+   "&":"&amp;",
+   "<":"&lt;",
+   ">":"&gt;",
+   '"':"&quot;",
+   "'":"&#39;"
+  }[ch];
  });
 }
 
@@ -184,16 +390,14 @@ async function approve(id){
    headers:adminHeaders(),
    body:JSON.stringify({request_id:id})
   });
-
   const result=await response.json();
 
   if(!response.ok||!result.success){
-   throw new Error(result.message);
+   throw new Error(result.message||"Approve failed");
   }
 
   alert("Product Approved");
   loadAll();
-
  }catch(error){
   alert(error.message);
  }
@@ -203,50 +407,4 @@ async function deleteRequest(id){
  if(!confirm("এই Pending Product Delete করবেন?"))return;
 
  try{
-  const response=await fetch(API+"/admin/delete-request",{
-   method:"POST",
-   headers:adminHeaders(),
-   body:JSON.stringify({request_id:id})
-  });
-
-  const result=await response.json();
-
-  if(!response.ok||!result.success){
-   throw new Error(result.message);
-  }
-
-  alert("Pending Product Deleted");
-  loadAll();
-
- }catch(error){
-  alert(error.message);
- }
-}
-
-async function deleteProduct(barcode){
- if(!confirm("এই Approved Product স্থায়ীভাবে Delete করবেন?"))return;
-
- try{
-  const response=await fetch(API+"/admin/delete-product",{
-   method:"POST",
-   headers:adminHeaders(),
-   body:JSON.stringify({barcode})
-  });
-
-  const result=await response.json();
-
-  if(!response.ok||!result.success){
-   throw new Error(result.message);
-  }
-
-  alert("Approved Product Deleted");
-  loadAll();
-
- }catch(error){
-  alert(error.message);
- }
-}
-</script>
-
-</body>
-</html>
+  const response=await
