@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agro Science - Stock Management</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#f1f5f1;font-family:Arial,sans-serif;color:#183b2a}
+header{background:#087a43;color:white;padding:18px;border-radius:12px;margin-bottom:16px}
+h2{margin:0 0 8px}
+.card{background:white;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001}
+input,select,button{width:100%;padding:12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+button{background:#087a43;color:white;border:0;font-weight:bold}
+button.out{background:#b33}
+.small{font-size:13px;color:#666}
+.item{border-bottom:1px solid #ddd;padding:12px 0}
+.item:last-child{border:0}
+#message{font-weight:bold;margin:10px 0}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Agro Science Animal Health</h2>
+Stock Management
+</header>
+
+<div class="card">
+<h3>Admin Login</h3>
+<input id="secret" type="password" placeholder="Admin Secret">
+<button onclick="saveSecret()">Login</button>
+<p class="small">আপনার Admin Secret শুধু নিজের ডিভাইসে ব্যবহার করুন।</p>
+</div>
+
+<div class="card">
+<h3>Stock Update</h3>
+<input id="barcode" placeholder="Product Barcode">
+<select id="type">
+<option value="in">Stock In - স্টক যোগ</option>
+<option value="out">Stock Out - স্টক কমান</option>
+</select>
+<input id="quantity" type="number" min="0.01" step="any" placeholder="Quantity">
+<input id="unit" value="pcs" placeholder="Unit (pcs, kg, packet)">
+<input id="note" placeholder="Note (optional)">
+<button onclick="updateStock()">Update Stock</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h3>Current Stock</h3>
+<button onclick="loadStock()">Refresh Stock</button>
+<div id="stock">Login করে Stock দেখুন।</div>
+</div>
+
+<div class="card">
+<h3>Stock History</h3>
+<input id="historyBarcode" placeholder="Barcode">
+<button onclick="loadHistory()">View History</button>
+<div id="history"></div>
+</div>
+
+<script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev/";
+
+function secret(){
+return document.getElementById("secret").value.trim();
+}
+
+function saveSecret(){
+if(!secret()){
+alert("Admin Secret দিন");
+return;
+}
+alert("Secret এই পেজে রাখা হয়েছে। এখন Stock Refresh চাপুন।");
+loadStock();
+}
+
+async function api(path,options={}){
+const response=await fetch(API+path,{
+...options,
+headers:{
+"Content-Type":"application/json",
+"X-Admin-Secret":secret(),
+...(options.headers||{})
+}
+});
+const data=await response.json();
+if(!response.ok) throw new Error(data.message||"Request failed");
+return data;
+}
+
+async function updateStock(){
+const message=document.getElementById("message");
+message.textContent="Processing...";
+try{
+const data=await api("admin/stock/update",{
+method:"POST",
+body:JSON.stringify({
+barcode:document.getElementById("barcode").value.trim(),
+movement_type:document.getElementById("type").value,
+quantity:Number(document.getElementById("quantity").value),
+unit:document.getElementById("unit").value.trim(),
+note:document.getElementById("note").value.trim()
+})
+});
+message.textContent=data.message;
+document.getElementById("quantity").value="";
+loadStock();
+}catch(e){
+message.textContent="Error: "+e.message;
+}
+}
+
+async function loadStock(){
+const box=document.getElementById("stock");
+box.textContent="Loading...";
+try{
+const data=await api("admin/stock");
+if(!data.stock.length){
+box.textContent="কোনো Approved Product পাওয়া যায়নি।";
+return;
+}
+box.innerHTML=data.stock.map(p=>`
+<div class="item">
+<b>${escapeHTML(p.name)}</b><br>
+<span class="small">${escapeHTML(p.category||"")} | ${escapeHTML(p.barcode)}</span><br>
+<strong>Stock: ${p.quantity} ${escapeHTML(p.unit)}</strong>
+${p.quantity<=p.low_stock?'<br><span style="color:red">Low Stock</span>':""}
+<button onclick="showHistory('${encodeURIComponent(p.barcode)}')">History</button>
+</div>
+`).join("");
+}catch(e){
+box.textContent="Error: "+e.message;
+}
+}
+
+async function showHistory(barcode){
+document.getElementById("historyBarcode").value=decodeURIComponent(barcode);
+await loadHistory();
+document.getElementById("history").scrollIntoView({behavior:"smooth"});
+}
+
+async function loadHistory(){
+const barcode=document.getElementById("historyBarcode").value.trim();
+const box=document.getElementById("history");
+if(!barcode){box.textContent="Barcode দিন";return}
+box.textContent="Loading...";
+try{
+const data=await api("admin/stock/history?barcode="+encodeURIComponent(barcode));
+if(!data.history.length){box.textContent="কোনো History নেই";return}
+box.innerHTML=data.history.map(h=>`
+<div class="item">
+<b>${h.movement_type==="in"?"Stock In":"Stock Out"}</b><br>
+Quantity: ${h.quantity}<br>
+${escapeHTML(h.note||"")}<br>
+<span class="small">${escapeHTML(h.created_at||"")}</span>
+</div>
+`).join("");
+}catch(e){box.textContent="Error: "+e.message}
+}
+
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+</script>
+</body>
+</html>
