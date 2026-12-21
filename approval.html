@@ -7,6 +7,7 @@
 <title>Agro Science Animal Health - Admin</title>
 
 <style>
+*{box-sizing:border-box}
 body{
  font-family:Arial,sans-serif;
  background:#f1f5f1;
@@ -35,7 +36,6 @@ input,button{
  width:100%;
  padding:12px;
  margin:7px 0;
- box-sizing:border-box;
 }
 button{
  background:#087a43;
@@ -46,26 +46,20 @@ button{
 }
 .delete{background:#c62828}
 .small-btn{background:#245b9a}
-pre{
- white-space:pre-wrap;
- overflow-wrap:anywhere;
-}
-h3{margin-top:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .codebox{
  border:1px solid #ddd;
  border-radius:8px;
  padding:12px;
  margin-top:15px;
  text-align:center;
- background:#fff;
+ background:white;
 }
-.codebox svg{
+.codebox svg{max-width:100%;height:auto}
+.qrbox canvas,.qrbox img{
  max-width:100%;
  height:auto;
-}
-.qrbox canvas{
- max-width:100%;
- height:auto;
+ margin:auto;
 }
 </style>
 
@@ -74,14 +68,12 @@ h3{margin-top:0}
 </head>
 
 <body>
-
 <header>
 <h2>Agro Science Animal Health</h2>
 <p>Admin Product Management</p>
 </header>
 
 <main>
-
 <div class="card">
 <h3>Admin Login</h3>
 <input id="secret" type="password" placeholder="Admin Secret">
@@ -94,7 +86,6 @@ h3{margin-top:0}
 
 <h2>Approved Products</h2>
 <div id="products"></div>
-
 </main>
 
 <script>
@@ -109,10 +100,9 @@ function adminHeaders(){
 }
 
 async function loadAll(){
- const secret=document.getElementById("secret").value;
  const message=document.getElementById("message");
 
- if(!secret){
+ if(!document.getElementById("secret").value){
   message.textContent="Admin Secret লিখুন";
   return;
  }
@@ -124,13 +114,13 @@ async function loadAll(){
   await loadProducts();
   message.textContent="Data loaded successfully";
  }catch(error){
-  message.textContent=error.message;
+  message.textContent="Error: "+error.message;
  }
 }
 
 async function loadRequests(){
  const area=document.getElementById("requests");
- area.innerHTML="";
+ area.innerHTML="Loading...";
 
  const response=await fetch(API+"/admin/requests",{
   headers:adminHeaders()
@@ -140,6 +130,8 @@ async function loadRequests(){
  if(!response.ok||!result.success){
   throw new Error(result.message||"Pending load failed");
  }
+
+ area.innerHTML="";
 
  if(!result.requests.length){
   area.textContent="কোনো Pending Product নেই";
@@ -188,7 +180,7 @@ async function loadRequests(){
 
 async function loadProducts(){
  const area=document.getElementById("products");
- area.innerHTML="";
+ area.innerHTML="Loading...";
 
  const response=await fetch(API+"/admin/products",{
   headers:adminHeaders()
@@ -199,9 +191,15 @@ async function loadProducts(){
   throw new Error(result.message||"Products load failed");
  }
 
+ area.innerHTML="";
+
  if(!result.products.length){
   area.textContent="কোনো Approved Product নেই";
   return;
+ }
+
+ if(typeof JsBarcode==="undefined"||typeof QRCode==="undefined"){
+  throw new Error("Barcode বা QR library load হয়নি। Internet connection পরীক্ষা করুন।");
  }
 
  result.products.forEach((product,index)=>{
@@ -231,7 +229,6 @@ async function loadProducts(){
   const barcodeSvg=document.createElementNS(
    "http://www.w3.org/2000/svg","svg"
   );
-  barcodeSvg.id="barcode-"+index;
 
   codeBox.append(barcodeTitle,barcodeSvg);
 
@@ -240,7 +237,6 @@ async function loadProducts(){
 
   const qrBox=document.createElement("div");
   qrBox.className="qrbox";
-  qrBox.id="qr-"+index;
 
   codeBox.append(qrTitle,qrBox);
 
@@ -266,9 +262,7 @@ async function loadProducts(){
     });
 
    }catch(error){
-    const errorText=document.createElement("p");
-    errorText.textContent="Code তৈরি করা যায়নি: "+error.message;
-    codeBox.appendChild(errorText);
+    qrBox.textContent="Code তৈরি করা যায়নি: "+error.message;
    }
   }else{
    qrBox.textContent="Barcode নেই";
@@ -306,22 +300,31 @@ async function loadProducts(){
 }
 
 function saveBarcode(svg,barcode){
+ if(!barcode||!svg.querySelector("rect")){
+  alert("Barcode তৈরি হয়নি");
+  return;
+ }
+
  const data=new XMLSerializer().serializeToString(svg);
  const blob=new Blob([data],{type:"image/svg+xml"});
  const url=URL.createObjectURL(blob);
+
  const a=document.createElement("a");
  a.href=url;
  a.download=barcode+"-barcode.svg";
  a.click();
- URL.revokeObjectURL(url);
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 function saveQR(box,barcode){
  const canvas=box.querySelector("canvas");
+
  if(!canvas){
   alert("QR Code তৈরি হয়নি");
   return;
  }
+
  const a=document.createElement("a");
  a.href=canvas.toDataURL("image/png");
  a.download=barcode+"-QR.png";
@@ -330,6 +333,7 @@ function saveQR(box,barcode){
 
 function printCodes(svg,qrBox,product){
  const canvas=qrBox.querySelector("canvas");
+
  if(!canvas){
   alert("QR Code তৈরি হয়নি");
   return;
@@ -337,12 +341,16 @@ function printCodes(svg,qrBox,product){
 
  const qrImage=canvas.toDataURL("image/png");
  const barcodeImage=new XMLSerializer().serializeToString(svg);
+
  const win=window.open("","_blank");
 
  if(!win){
   alert("Browser-এর Pop-up অনুমতি দিন");
   return;
  }
+
+ const name=safeText(product.name||"Product");
+ const barcode=safeText(product.barcode||"");
 
  win.document.write(`
  <!DOCTYPE html>
@@ -356,8 +364,8 @@ function printCodes(svg,qrBox,product){
  </style>
  </head>
  <body>
- <h2>${safeText(product.name||"Product")}</h2>
- <p>${safeText(product.barcode||"")}</p>
+ <h2>${name}</h2>
+ <p>${barcode}</p>
  ${barcodeImage}
  <h3>QR Code</h3>
  <img src="${qrImage}">
@@ -365,7 +373,9 @@ function printCodes(svg,qrBox,product){
  window.onload=function(){window.print();}
  <\/script>
  </body>
- </html>`);
+ </html>
+ `);
+
  win.document.close();
 }
 
@@ -390,6 +400,7 @@ async function approve(id){
    headers:adminHeaders(),
    body:JSON.stringify({request_id:id})
   });
+
   const result=await response.json();
 
   if(!response.ok||!result.success){
@@ -397,7 +408,8 @@ async function approve(id){
   }
 
   alert("Product Approved");
-  loadAll();
+  await loadAll();
+
  }catch(error){
   alert(error.message);
  }
@@ -407,4 +419,51 @@ async function deleteRequest(id){
  if(!confirm("এই Pending Product Delete করবেন?"))return;
 
  try{
-  const response=await
+  const response=await fetch(API+"/admin/delete-request",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({request_id:id})
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success){
+   throw new Error(result.message||"Delete failed");
+  }
+
+  alert("Pending Product Deleted");
+  await loadAll();
+
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+async function deleteProduct(barcode){
+ if(!confirm("এই Approved Product স্থায়ীভাবে Delete করবেন?"))return;
+
+ try{
+  const response=await fetch(API+"/admin/delete-product",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({barcode})
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success){
+   throw new Error(result.message||"Delete failed");
+  }
+
+  alert("Approved Product Deleted");
+  await loadAll();
+
+ }catch(error){
+  alert(error.message);
+ }
+}
+</script>
+
+</body>
+</html>
+```
