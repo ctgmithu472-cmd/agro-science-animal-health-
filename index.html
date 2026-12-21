@@ -31,7 +31,7 @@ header h1{font-size:23px;margin:0}
 }
 input,button{
  width:100%;padding:14px;
- margin:8px 0;box-sizing:border-box;
+ margin:8px 0;
  border-radius:8px;font-size:16px;
 }
 input{border:1px solid #bbb}
@@ -50,9 +50,12 @@ button{
  border-radius:10px;color:#a00000;
 }
 .product-img{
- width:100%;max-width:220px;
- display:block;margin:12px auto;
+ width:100%;max-width:300px;
+ max-height:300px;
+ object-fit:contain;
+ display:block;margin:15px auto;
  border-radius:10px;
+ background:white;
 }
 footer{text-align:center;padding:20px;color:#777}
 </style>
@@ -67,27 +70,34 @@ footer{text-align:center;padding:20px;color:#777}
 </header>
 
 <div class="container">
-
 <div class="card">
+
 <h2>পণ্য যাচাই করুন</h2>
-<p>Barcode লিখে পণ্য খুঁজুন</p>
+<p>Barcode অথবা Product Code লিখে খুঁজুন</p>
 
-<input id="barcode" placeholder="Enter Product Barcode">
+<input id="barcode"
+ placeholder="Enter Product Barcode">
 
-<button onclick="verifyProduct()">Search Barcode</button>
+<button onclick="verifyProduct()">
+Search Product
+</button>
 
 <hr>
 
-<h3>ক্যামেরা দিয়ে Barcode Scan করুন</h3>
+<h3>ক্যামেরা দিয়ে Barcode / QR Scan করুন</h3>
 
-<button onclick="startScanner()">Open Camera Scanner</button>
-<button class="stop" onclick="stopScanner()">Stop Scanner</button>
+<button onclick="startScanner()">
+Open Camera Scanner
+</button>
+
+<button class="stop" onclick="stopScanner()">
+Stop Scanner
+</button>
 
 <div id="reader"></div>
-
 <div id="result"></div>
-</div>
 
+</div>
 </div>
 
 <footer>
@@ -95,19 +105,42 @@ footer{text-align:center;padding:20px;color:#777}
 </footer>
 
 <script>
+
 const API =
 "https://agro-science-animal-health.agrosince8.workers.dev";
 
 let scanner = null;
 let scanning = false;
+let verifying = false;
 
+// QR link অথবা সাধারণ Barcode থেকে কোড বের করা
+function getProductCode(value){
+
+ value = String(value || "").trim();
+
+ try{
+  const url = new URL(value);
+
+  const code = url.searchParams.get("barcode");
+
+  if(code) return code;
+
+ }catch(error){}
+
+ return value;
+}
+
+// Product verification
 async function verifyProduct(){
 
- const barcode =
- document.getElementById("barcode").value.trim();
+ if(verifying) return;
 
- const result =
- document.getElementById("result");
+ const input = document.getElementById("barcode");
+ const result = document.getElementById("result");
+
+ const barcode = getProductCode(input.value);
+
+ input.value = barcode;
 
  if(!barcode){
   result.innerHTML =
@@ -115,6 +148,7 @@ async function verifyProduct(){
   return;
  }
 
+ verifying = true;
  result.innerHTML = "Checking Product...";
 
  try{
@@ -124,60 +158,111 @@ async function verifyProduct(){
    encodeURIComponent(barcode)
   );
 
+  if(!response.ok){
+   throw new Error("Server error");
+  }
+
   const data = await response.json();
 
   if(data.genuine && data.product){
 
    const p = data.product;
 
+   const image = safeImage(p.image_data);
+
    result.innerHTML = `
     <div class="success">
+
      <h2>✓ Genuine Product</h2>
-     <p><b>Product:</b> ${escapeHTML(p.name)}</p>
-     <p><b>Category:</b> ${escapeHTML(p.category)}</p>
-     <p><b>Composition:</b> ${escapeHTML(p.composition || "")}</p>
-     <p><b>Barcode:</b> ${escapeHTML(p.barcode)}</p>
-     <p><b>Batch:</b> ${escapeHTML(p.batch_number || "")}</p>
-     <p><b>Expiry:</b> ${escapeHTML(p.expiry_date || "")}</p>
-     <p><b>Details:</b> ${escapeHTML(p.details || "")}</p>
-     ${p.image_data ?
-       `<img class="product-img" src="${safeImage(p.image_data)}" alt="Product">`
-       : ""}
+
+     ${image ?
+      `<img class="product-img"
+       src="${escapeHTML(image)}"
+       alt="Product Image">`
+      : '<p>Product image not available</p>'}
+
+     <hr>
+
+     <p><b>Product Name:</b>
+     ${escapeHTML(p.name || "")}</p>
+
+     <p><b>Category:</b>
+     ${escapeHTML(p.category || "")}</p>
+
+     <p><b>Composition:</b>
+     ${escapeHTML(p.composition || "Not provided")}</p>
+
+     <p><b>Barcode:</b>
+     ${escapeHTML(p.barcode || barcode)}</p>
+
+     <p><b>Batch Number:</b>
+     ${escapeHTML(p.batch_number || "Not provided")}</p>
+
+     <p><b>Expiry Date:</b>
+     ${escapeHTML(p.expiry_date || "Not provided")}</p>
+
+     <p><b>Details:</b>
+     ${escapeHTML(p.details || "Not provided")}</p>
+
     </div>
    `;
 
   }else{
 
-   result.innerHTML =
-   '<div class="error"><h3>✕ Product Not Found</h3>এই Barcode-এর কোনো Approved পণ্য পাওয়া যায়নি।</div>';
+   result.innerHTML = `
+    <div class="error">
+     <h3>✕ Product Not Found</h3>
+     এই Barcode-এর কোনো Approved পণ্য পাওয়া যায়নি।
+    </div>
+   `;
 
   }
 
  }catch(error){
 
-  result.innerHTML =
-  '<div class="error">Server connection error. আবার চেষ্টা করুন।</div>';
+  result.innerHTML = `
+   <div class="error">
+    Server connection error.
+    Internet connection পরীক্ষা করে আবার চেষ্টা করুন।
+   </div>
+  `;
+
+ }finally{
+
+  verifying = false;
 
  }
 }
 
+// Camera scanner
 async function startScanner(){
 
  if(!window.Html5Qrcode){
-  alert("Scanner library load হয়নি। Internet connection পরীক্ষা করুন।");
+  alert("Scanner library load হয়নি। Internet পরীক্ষা করুন।");
   return;
  }
 
- if(scanning)return;
+ if(scanning) return;
 
  try{
 
-  scanner = new Html5Qrcode("reader");
+  scanner = new Html5Qrcode("reader", {
+   formatsToSupport: [
+    Html5QrcodeSupportedFormats.QR_CODE,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,
+    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,
+    Html5QrcodeSupportedFormats.ITF
+   ]
+  });
 
   const cameras = await Html5Qrcode.getCameras();
 
   if(!cameras || cameras.length === 0){
-   throw new Error("Camera পাওয়া যায়নি");
+   throw new Error("Camera not found");
   }
 
   const cameraId = cameras[cameras.length - 1].id;
@@ -186,17 +271,20 @@ async function startScanner(){
    cameraId,
    {
     fps:10,
-    qrbox:{width:250,height:120}
+    qrbox:{width:250,height:150}
    },
+
    async (decodedText)=>{
 
-    document.getElementById("barcode").value =
-    decodedText;
+    const code = getProductCode(decodedText);
+
+    document.getElementById("barcode").value = code;
 
     await stopScanner();
     verifyProduct();
 
    },
+
    ()=>{}
   );
 
@@ -206,34 +294,62 @@ async function startScanner(){
 
   scanner = null;
   scanning = false;
-  alert("Camera চালু হয়নি। Camera permission দিন এবং HTTPS ওয়েবসাইট ব্যবহার করুন।");
+
+  alert(
+   "Camera চালু হয়নি। Camera permission দিন এবং HTTPS ব্যবহার করুন।"
+  );
 
  }
 }
 
+// Stop scanner
 async function stopScanner(){
 
- if(scanner && scanning){
+ if(scanner){
 
   try{
-   await scanner.stop();
+
+   if(scanning){
+    await scanner.stop();
+   }
+
    await scanner.clear();
+
   }catch(error){}
 
  }
 
  scanner = null;
  scanning = false;
+
 }
 
+// Safe product image
 function safeImage(value){
- if(/^data:image\/(jpeg|png|webp);base64,/.test(value)){
+
+ if(typeof value !== "string") return "";
+
+ value = value.trim();
+
+ if(/^data:image\/(jpeg|png|webp);base64,/i.test(value)){
   return value;
  }
+
+ try{
+  const url = new URL(value);
+
+  if(url.protocol === "https:"){
+   return url.href;
+  }
+
+ }catch(error){}
+
  return "";
 }
 
+// HTML security
 function escapeHTML(value){
+
  return String(value).replace(/[&<>"']/g,c=>({
   "&":"&amp;",
   "<":"&lt;",
@@ -241,7 +357,28 @@ function escapeHTML(value){
   '"':"&quot;",
   "'":"&#39;"
  }[c]));
+
 }
+
+// QR Code URL থেকে স্বয়ংক্রিয় যাচাই
+window.addEventListener("load",()=>{
+
+ const params = new URLSearchParams(
+  window.location.search
+ );
+
+ const barcode = params.get("barcode");
+
+ if(barcode){
+
+  document.getElementById("barcode").value = barcode;
+
+  verifyProduct();
+
+ }
+
+});
+
 </script>
 
 </body>
