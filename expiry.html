@@ -1,1 +1,194 @@
 
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry Alert - Agro Science Animal Health</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;font-family:Arial,sans-serif;background:#f1f5f1;color:#183b2a}
+header{background:#087a43;color:white;padding:18px;border-radius:12px;margin-bottom:15px}
+.card{background:white;padding:15px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+input,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:7px;font-size:15px}
+button{background:#087a43;color:white;border:0;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:15px;border-radius:9px;background:#e8f5ec}
+.stat small{display:block;color:#52645a}
+.stat b{font-size:22px;display:block;margin-top:7px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}
+.tablewrap{overflow-x:auto}
+#message{padding:10px;margin:10px 0;display:none;border-radius:7px}
+.expired{color:#b42318;font-weight:bold}
+.warning{color:#b45309;font-weight:bold}
+.good{color:#087a43;font-weight:bold}
+</style>
+</head>
+<body>
+
+<header>
+<h2>Agro Science Animal Health</h2>
+Expiry Date Alert / মেয়াদ সতর্কতা
+</header>
+
+<div class="card">
+<h3>Admin Login</h3>
+<input type="password" id="secret" placeholder="Admin Secret লিখুন">
+<button onclick="loadExpiry()">Expiry Report দেখুন</button>
+<div id="message"></div>
+</div>
+
+<div class="card">
+<h3>Expiry Summary</h3>
+<div class="grid">
+<div class="stat">
+<small>মেয়াদ শেষ</small>
+<b id="expiredCount">0</b>
+</div>
+<div class="stat">
+<small>৩০ দিনের মধ্যে</small>
+<b id="days30">0</b>
+</div>
+<div class="stat">
+<small>৬০ দিনের মধ্যে</small>
+<b id="days60">0</b>
+</div>
+<div class="stat">
+<small>মোট পণ্য</small>
+<b id="totalCount">0</b>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Expiry Alert List</h3>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>পণ্যের নাম</th>
+<th>Barcode</th>
+<th>Batch</th>
+<th>Expiry Date</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="expiryRows">
+<tr><td colspan="5">Login করুন।</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev";
+
+function safe(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function headers(){
+ return {
+  "Content-Type":"application/json",
+  "X-Admin-Secret":document.getElementById("secret").value.trim()
+ };
+}
+
+function msg(t,error=false){
+ const e=document.getElementById("message");
+ e.style.display="block";
+ e.style.background=error?"#fee2e2":"#dcfce7";
+ e.style.color=error?"#991b1b":"#166534";
+ e.textContent=t;
+}
+
+function parseDate(value){
+ if(!value)return null;
+ const d=new Date(String(value).slice(0,10)+"T00:00:00");
+ return Number.isNaN(d.getTime())?null:d;
+}
+
+async function loadExpiry(){
+ if(!headers()["X-Admin-Secret"]){
+  msg("Admin Secret লিখুন।",true);
+  return;
+ }
+ try{
+  const r=await fetch(API+"/admin/products",{headers:headers()});
+  const d=await r.json();
+  if(!r.ok||d.success===false)throw new Error(d.message||"API Error");
+
+  const products=d.products||[];
+  const today=new Date();
+  today.setHours(0,0,0,0);
+
+  let expired=0,near30=0,near60=0;
+  const rows=[];
+
+  products.forEach(p=>{
+   const date=parseDate(p.expiry_date);
+   if(!date)return;
+
+   const diff=Math.ceil((date-today)/86400000);
+   let status="",cls="";
+
+   if(diff<0){
+    expired++;
+    status="মেয়াদ শেষ";
+    cls="expired";
+   }else if(diff<=30){
+    near30++;
+    near60++;
+    status="৩০ দিনের মধ্যে";
+    cls="expired";
+   }else if(diff<=60){
+    near60++;
+    status="৬০ দিনের মধ্যে";
+    cls="warning";
+   }else{
+    status="মেয়াদ আছে";
+    cls="good";
+   }
+
+   rows.push({
+    name:p.name,
+    barcode:p.barcode,
+    batch:p.batch_number,
+    expiry:p.expiry_date,
+    status,
+    cls,
+    diff
+   });
+  });
+
+  rows.sort((a,b)=>a.diff-b.diff);
+
+  document.getElementById("expiredCount").textContent=expired;
+  document.getElementById("days30").textContent=near30;
+  document.getElementById("days60").textContent=near60;
+  document.getElementById("totalCount").textContent=products.length;
+
+  document.getElementById("expiryRows").innerHTML=rows.length?
+   rows.map(p=>`
+    <tr>
+     <td>${safe(p.name)}</td>
+     <td>${safe(p.barcode)}</td>
+     <td>${safe(p.batch||"-")}</td>
+     <td>${safe(p.expiry)}</td>
+     <td class="${p.cls}">${safe(p.status)}</td>
+    </tr>
+   `).join(""):'<tr><td colspan="5">কোনো Expiry Date পাওয়া যায়নি।</td></tr>';
+
+  msg("Expiry Report লোড হয়েছে।");
+ }catch(e){
+  msg("Error: "+e.message,true);
+ }
+}
+</script>
+</body>
+</html>
