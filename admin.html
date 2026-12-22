@@ -1,214 +1,651 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agro Science Animal Health</title>
-<style>
-body{font-family:Arial;background:#f1f5f1;margin:0;color:#183b2a}
-header{background:#087a43;color:white;text-align:center;padding:22px}
-main{max-width:600px;margin:25px auto;padding:15px}
-.card{background:white;padding:20px;border-radius:12px}
-input,textarea,select{width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;border:1px solid #bbb;border-radius:7px;font-size:16px}
-button{background:#087a43;color:white;padding:13px;border:0;border-radius:7px;width:100%;font-size:16px}
-img{max-width:100%;max-height:180px;margin:10px 0;object-fit:contain}
-#message{overflow-wrap:anywhere}
-</style>
-</head>
-<body>
+<title>Agro Science Animal Health - Admin</title>
 
+<style>
+*{box-sizing:border-box}
+body{
+ font-family:Arial,sans-serif;
+ background:#f1f5f1;
+ color:#183b2a;
+ margin:0;
+}
+header{
+ background:#087a43;
+ color:white;
+ text-align:center;
+ padding:20px;
+}
+main{
+ max-width:750px;
+ margin:20px auto;
+ padding:15px;
+}
+.card{
+ background:white;
+ padding:16px;
+ border-radius:10px;
+ margin:12px 0;
+ overflow-wrap:anywhere;
+}
+input,button{
+ width:100%;
+ padding:12px;
+ margin:7px 0;
+}
+button{
+ background:#087a43;
+ color:white;
+ border:0;
+ border-radius:7px;
+ cursor:pointer;
+}
+.delete{background:#c62828}
+.small-btn{background:#245b9a}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.codebox{
+ border:1px solid #ddd;
+ border-radius:8px;
+ padding:12px;
+ margin-top:15px;
+ text-align:center;
+ background:white;
+}
+.codebox svg{max-width:100%;height:auto}
+.qrbox canvas,.qrbox img{
+ max-width:100%;
+ height:auto;
+ margin:auto;
+}
+
+.employee-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.employee-grid input,.employee-grid select{width:100%;padding:11px;margin:5px 0;border:1px solid #ccd8cf;border-radius:6px}
+.employee-card{border:1px solid #dce7df;border-left:4px solid #087a43}
+.employee-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.employee-actions button{margin:3px 0}
+.status-active{color:#087a43;font-weight:bold}.status-inactive{color:#c62828;font-weight:bold}
+.activity-item{border-bottom:1px solid #e5ece7;padding:9px 0;font-size:14px}
+@media(max-width:480px){.employee-actions{grid-template-columns:1fr}}
+
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+
+<body>
 <header>
 <h2>Agro Science Animal Health</h2>
-<p>Product Submission</p>
+<p>Admin Product Management</p>
 </header>
 
 <main>
 <div class="card">
-<h3>নতুন পণ্য যোগ করুন</h3>
-
-<label>Product Name</label>
-<input id="name" placeholder="Product name">
-
-<label>Category</label>
-<select id="category">
-<option value="Poultry Medicine">Poultry Medicine</option>
-<option value="Cattle Medicine">Cattle Medicine</option>
-</select>
-
-<label>Composition</label>
-<input id="composition" placeholder="Composition">
-
-<label>Barcode</label>
-<input id="barcode" placeholder="Unique barcode">
-
-<label>Batch Number</label>
-<input id="batch" placeholder="Batch number">
-
-<label>Expiry Date</label>
-<input id="expiry" type="date">
-
-<label>Product Details</label>
-<textarea id="details" placeholder="Product details"></textarea>
-
-<label>Product Image</label>
-<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
-
-<img id="preview" alt="Product preview" hidden>
-
-<button id="submitBtn" onclick="submitProduct()">
-Submit for Approval
-</button>
-
+<h3>Admin Login</h3>
+<input id="secret" type="password" placeholder="Admin Secret">
+<button onclick="loadAll()">Login / Refresh</button>
 <p id="message"></p>
 </div>
+
+<h2>Pending Products</h2>
+<div id="requests"></div>
+
+<h2>Approved Products</h2>
+<div id="products"></div>
+
+<hr>
+<h2>Employee Management</h2>
+<div class="card">
+ <h3>নতুন Employee তৈরি করুন</h3>
+ <form id="employeeForm" onsubmit="createEmployee(event)">
+  <div class="employee-grid">
+   <div><label>Employee Name</label><input id="employeeName" required maxlength="100" placeholder="Employee name"></div>
+   <div><label>Username</label><input id="employeeUsername" required maxlength="60" autocomplete="off" placeholder="Login username"></div>
+   <div><label>Password (কমপক্ষে ৮ অক্ষর)</label><input id="employeePassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Temporary password"></div>
+  </div>
+  <button type="submit">Create Employee</button>
+ </form>
+ <p id="employeeMessage" aria-live="polite"></p>
+</div>
+<div class="card">
+ <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+  <h3>Employee List</h3>
+  <button type="button" class="small-btn" style="width:auto" onclick="loadEmployees()">Refresh Employees</button>
+ </div>
+ <div id="employeeList">Admin Login করে Employee List দেখুন।</div>
+</div>
+<div class="card">
+ <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+  <h3>Employee Activity Log</h3>
+  <button type="button" class="small-btn" style="width:auto" onclick="loadEmployeeActivity()">Load Activity</button>
+ </div>
+ <div id="employeeActivity">Activity দেখতে Load Activity চাপুন।</div>
+</div>
+
 </main>
 
 <script>
-const API =
-"https://agro-science-animal-health.agrosince8.workers.dev";
+const API="https://agro-science-animal-health.agrosince8.workers.dev";
+const SITE="https://ctgmithu472-cmd.github.io/agro-science-animal-health-/";
 
-const photo = document.getElementById("photo");
-const preview = document.getElementById("preview");
-const message = document.getElementById("message");
-const submitBtn = document.getElementById("submitBtn");
-
-let imageData = "";
-
-photo.addEventListener("change", async () => {
-  imageData = "";
-  preview.hidden = true;
-
-  const file = photo.files[0];
-  if (!file) return;
-
-  if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
-    message.textContent = "JPG, PNG অথবা WEBP ছবি নির্বাচন করুন";
-    photo.value = "";
-    return;
-  }
-
-  if (file.size > 8 * 1024 * 1024) {
-    message.textContent = "ছবিটি ৮ MB-এর কম হতে হবে";
-    photo.value = "";
-    return;
-  }
-
-  message.textContent = "ছবি প্রস্তুত হচ্ছে...";
-
-  try {
-    imageData = await compressImage(file);
-
-    if (imageData.length > 180000) {
-      throw new Error("ছবিটি আরও ছোট করতে হবে");
-    }
-
-    preview.src = imageData;
-    preview.hidden = false;
-    message.textContent = "ছবি প্রস্তুত হয়েছে";
-  } catch (error) {
-    imageData = "";
-    photo.value = "";
-    message.textContent = error.message;
-  }
-});
-
-function compressImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onerror = () => reject(new Error("ছবি পড়া যায়নি"));
-
-    reader.onload = () => {
-      const img = new Image();
-
-      img.onerror = () => reject(new Error("ছবি খোলা যায়নি"));
-
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-
-        let width = img.width;
-        let height = img.height;
-        const maxSide = 700;
-
-        if (width > maxSide || height > maxSide) {
-          const scale = Math.min(
-            maxSide / width,
-            maxSide / height
-          );
-          width = Math.round(width * scale);
-          height = Math.round(height * scale);
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let quality = 0.65;
-        let output = canvas.toDataURL("image/jpeg", quality);
-
-        while (output.length > 180000 && quality > 0.25) {
-          quality -= 0.1;
-          output = canvas.toDataURL("image/jpeg", quality);
-        }
-
-        resolve(output);
-      };
-
-      img.src = reader.result;
-    };
-
-    reader.readAsDataURL(file);
-  });
+function adminHeaders(){
+ return {
+  "Content-Type":"application/json",
+  "X-Admin-Secret":document.getElementById("secret").value
+ };
 }
 
-async function submitProduct() {
-  if (submitBtn.disabled) return;
+async function loadAll(){
+ const message=document.getElementById("message");
 
-  const data = {
-    name: document.getElementById("name").value.trim(),
-    category: document.getElementById("category").value,
-    composition: document.getElementById("composition").value.trim(),
-    barcode: document.getElementById("barcode").value.trim(),
-    batch_number: document.getElementById("batch").value.trim(),
-    expiry_date: document.getElementById("expiry").value,
-    details: document.getElementById("details").value.trim(),
-    image_data: imageData
-  };
+ if(!document.getElementById("secret").value){
+  message.textContent="Admin Secret লিখুন";
+  return;
+ }
 
-  if (!data.name || !data.barcode) {
-    message.textContent = "Product Name এবং Barcode লিখুন";
-    return;
+ message.textContent="Loading...";
+
+ try{
+  await loadRequests();
+  await loadProducts();
+  try{
+   await loadEmployees();
+  }catch(employeeError){
+   document.getElementById("employeeList").textContent="Employee data load হয়নি: "+employeeError.message;
+  }
+  message.textContent="Data loaded successfully";
+ }catch(error){
+  message.textContent="Error: "+error.message;
+ }
+}
+
+async function loadRequests(){
+ const area=document.getElementById("requests");
+ area.innerHTML="Loading...";
+
+ const response=await fetch(API+"/admin/requests",{
+  headers:adminHeaders()
+ });
+ const result=await response.json();
+
+ if(!response.ok||!result.success){
+  throw new Error(result.message||"Pending load failed");
+ }
+
+ area.innerHTML="";
+
+ if(!result.requests.length){
+  area.textContent="কোনো Pending Product নেই";
+  return;
+ }
+
+ result.requests.forEach(item=>{
+  const product=JSON.parse(item.request_data);
+  const card=document.createElement("div");
+  card.className="card";
+
+  const title=document.createElement("h3");
+  title.textContent=product.name||"Unnamed Product";
+
+  const details=document.createElement("pre");
+  details.textContent=
+   "Category: "+(product.category||"")+
+   "\nBarcode: "+(product.barcode||"")+
+   "\nComposition: "+(product.composition||"")+
+   "\nBatch: "+(product.batch_number||"")+
+   "\nExpiry: "+(product.expiry_date||"")+
+   "\nDetails: "+(product.details||"");
+
+  card.append(title,details);
+
+  if(product.image_data){
+   const img=document.createElement("img");
+   img.src=product.image_data;
+   img.style.maxWidth="160px";
+   card.appendChild(img);
   }
 
-  submitBtn.disabled = true;
-  message.textContent = "Submitting...";
+  const approveButton=document.createElement("button");
+  approveButton.textContent="Approve Product";
+  approveButton.onclick=()=>approve(item.id);
 
-  try {
-    const response = await fetch(API + "/products/request", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(data)
+  const deleteButton=document.createElement("button");
+  deleteButton.textContent="Delete Pending Product";
+  deleteButton.className="delete";
+  deleteButton.onclick=()=>deleteRequest(item.id);
+
+  card.append(approveButton,deleteButton);
+  area.appendChild(card);
+ });
+}
+
+async function loadProducts(){
+ const area=document.getElementById("products");
+ area.innerHTML="Loading...";
+
+ const response=await fetch(API+"/admin/products",{
+  headers:adminHeaders()
+ });
+ const result=await response.json();
+
+ if(!response.ok||!result.success){
+  throw new Error(result.message||"Products load failed");
+ }
+
+ area.innerHTML="";
+
+ if(!result.products.length){
+  area.textContent="কোনো Approved Product নেই";
+  return;
+ }
+
+ if(typeof JsBarcode==="undefined"||typeof QRCode==="undefined"){
+  throw new Error("Barcode বা QR library load হয়নি। Internet connection পরীক্ষা করুন।");
+ }
+
+ result.products.forEach((product,index)=>{
+  const card=document.createElement("div");
+  card.className="card";
+
+  const title=document.createElement("h3");
+  title.textContent=product.name||"Unnamed Product";
+
+  const details=document.createElement("pre");
+  details.textContent=
+   "Category: "+(product.category||"")+
+   "\nBarcode: "+(product.barcode||"")+
+   "\nComposition: "+(product.composition||"")+
+   "\nBatch: "+(product.batch_number||"")+
+   "\nExpiry: "+(product.expiry_date||"")+
+   "\nDetails: "+(product.details||"");
+
+  card.append(title,details);
+
+  const codeBox=document.createElement("div");
+  codeBox.className="codebox";
+
+  const barcodeTitle=document.createElement("h3");
+  barcodeTitle.textContent="Product Barcode";
+
+  const barcodeSvg=document.createElementNS(
+   "http://www.w3.org/2000/svg","svg"
+  );
+
+  codeBox.append(barcodeTitle,barcodeSvg);
+
+  const qrTitle=document.createElement("h3");
+  qrTitle.textContent="Product QR Code";
+
+  const qrBox=document.createElement("div");
+  qrBox.className="qrbox";
+
+  codeBox.append(qrTitle,qrBox);
+
+  const barcodeText=String(product.barcode||"").trim();
+
+  if(barcodeText){
+   try{
+    JsBarcode(barcodeSvg,barcodeText,{
+     format:"CODE128",
+     width:2,
+     height:70,
+     displayValue:true,
+     margin:10
     });
 
-    const result = await response.json();
+    const qrUrl=SITE+"?barcode="+encodeURIComponent(barcodeText);
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Submission failed");
-    }
+    new QRCode(qrBox,{
+     text:qrUrl,
+     width:180,
+     height:180,
+     correctLevel:QRCode.CorrectLevel.H
+    });
 
-    message.textContent =
-      "সফল! Request ID: " + result.request_id +
-      " | Status: Pending Approval";
-
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    submitBtn.disabled = false;
+   }catch(error){
+    qrBox.textContent="Code তৈরি করা যায়নি: "+error.message;
+   }
+  }else{
+   qrBox.textContent="Barcode নেই";
   }
+
+  const downloadBarcode=document.createElement("button");
+  downloadBarcode.textContent="Download Barcode";
+  downloadBarcode.className="small-btn";
+  downloadBarcode.onclick=()=>saveBarcode(barcodeSvg,barcodeText);
+
+  const downloadQR=document.createElement("button");
+  downloadQR.textContent="Download QR Code";
+  downloadQR.className="small-btn";
+  downloadQR.onclick=()=>saveQR(qrBox,barcodeText);
+
+  const printButton=document.createElement("button");
+  printButton.textContent="Print Barcode + QR Code";
+  printButton.onclick=()=>printCodes(barcodeSvg,qrBox,product);
+
+  const deleteButton=document.createElement("button");
+  deleteButton.textContent="Delete Approved Product";
+  deleteButton.className="delete";
+  deleteButton.onclick=()=>deleteProduct(product.barcode);
+
+  card.append(
+   codeBox,
+   downloadBarcode,
+   downloadQR,
+   printButton,
+   deleteButton
+  );
+
+  area.appendChild(card);
+ });
 }
+
+function saveBarcode(svg,barcode){
+ if(!barcode||!svg.querySelector("rect")){
+  alert("Barcode তৈরি হয়নি");
+  return;
+ }
+
+ const data=new XMLSerializer().serializeToString(svg);
+ const blob=new Blob([data],{type:"image/svg+xml"});
+ const url=URL.createObjectURL(blob);
+
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=barcode+"-barcode.svg";
+ a.click();
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function saveQR(box,barcode){
+ const canvas=box.querySelector("canvas");
+
+ if(!canvas){
+  alert("QR Code তৈরি হয়নি");
+  return;
+ }
+
+ const a=document.createElement("a");
+ a.href=canvas.toDataURL("image/png");
+ a.download=barcode+"-QR.png";
+ a.click();
+}
+
+function printCodes(svg,qrBox,product){
+ const canvas=qrBox.querySelector("canvas");
+
+ if(!canvas){
+  alert("QR Code তৈরি হয়নি");
+  return;
+ }
+
+ const qrImage=canvas.toDataURL("image/png");
+ const barcodeImage=new XMLSerializer().serializeToString(svg);
+
+ const win=window.open("","_blank");
+
+ if(!win){
+  alert("Browser-এর Pop-up অনুমতি দিন");
+  return;
+ }
+
+ const name=safeText(product.name||"Product");
+ const barcode=safeText(product.barcode||"");
+
+ win.document.write(`
+ <!DOCTYPE html>
+ <html>
+ <head>
+ <title>Product Codes</title>
+ <style>
+ body{text-align:center;font-family:Arial;padding:20px}
+ svg{max-width:100%;height:auto}
+ img{width:180px}
+ </style>
+ </head>
+ <body>
+ <h2>${name}</h2>
+ <p>${barcode}</p>
+ ${barcodeImage}
+ <h3>QR Code</h3>
+ <img src="${qrImage}">
+ <script>
+ window.onload=function(){window.print();}
+ <\/script>
+ </body>
+ </html>
+ `);
+
+ win.document.close();
+}
+
+function safeText(value){
+ return String(value).replace(/[&<>"']/g,function(ch){
+  return {
+   "&":"&amp;",
+   "<":"&lt;",
+   ">":"&gt;",
+   '"':"&quot;",
+   "'":"&#39;"
+  }[ch];
+ });
+}
+
+async function approve(id){
+ if(!confirm("এই পণ্যটি Approve করবেন?"))return;
+
+ try{
+  const response=await fetch(API+"/admin/approve",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({request_id:id})
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success){
+   throw new Error(result.message||"Approve failed");
+  }
+
+  alert("Product Approved");
+  await loadAll();
+
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+async function deleteRequest(id){
+ if(!confirm("এই Pending Product Delete করবেন?"))return;
+
+ try{
+  const response=await fetch(API+"/admin/delete-request",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({request_id:id})
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success){
+   throw new Error(result.message||"Delete failed");
+  }
+
+  alert("Pending Product Deleted");
+  await loadAll();
+
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+async function deleteProduct(barcode){
+ if(!confirm("এই Approved Product স্থায়ীভাবে Delete করবেন?"))return;
+
+ try{
+  const response=await fetch(API+"/admin/delete-product",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({barcode})
+  });
+
+  const result=await response.json();
+
+  if(!response.ok||!result.success){
+   throw new Error(result.message||"Delete failed");
+  }
+
+  alert("Approved Product Deleted");
+  await loadAll();
+
+ }catch(error){
+  alert(error.message);
+ }
+}
+
+
+// EMPLOYEE MANAGEMENT
+async function employeeApi(path, options={}){
+ const response=await fetch(API+path,{
+  ...options,
+  headers:{...adminHeaders(),...(options.headers||{})}
+ });
+ let result;
+ try{result=await response.json();}catch(e){throw new Error("Server থেকে সঠিক JSON পাওয়া যায়নি");}
+ if(!response.ok||!result.success){
+  throw new Error(result.message||("Request failed: "+response.status));
+ }
+ return result;
+}
+
+async function createEmployee(event){
+ event.preventDefault();
+ const message=document.getElementById("employeeMessage");
+ const name=document.getElementById("employeeName").value.trim();
+ const username=document.getElementById("employeeUsername").value.trim();
+ const password=document.getElementById("employeePassword").value;
+ if(password.length<8){message.textContent="Password কমপক্ষে ৮ অক্ষরের হতে হবে";return;}
+ message.textContent="Creating employee...";
+ try{
+  const result=await employeeApi("/admin/employees",{
+   method:"POST",
+   body:JSON.stringify({name,username,password})
+  });
+  const emp=result.employee||{};
+  message.textContent="Employee তৈরি হয়েছে: "+(emp.employee_code||"");
+  document.getElementById("employeeForm").reset();
+  await loadEmployees();
+ }catch(error){message.textContent="Error: "+error.message;}
+}
+
+async function loadEmployees(){
+ const area=document.getElementById("employeeList");
+ area.textContent="Loading employees...";
+ const result=await employeeApi("/admin/employees");
+ area.innerHTML="";
+ const employees=result.employees||[];
+ if(!employees.length){area.textContent="এখনো কোনো Employee তৈরি হয়নি";return;}
+ employees.forEach(emp=>{
+  const card=document.createElement("div");
+  card.className="card employee-card";
+  const title=document.createElement("h3");
+  title.textContent=emp.name||"Employee";
+  const details=document.createElement("p");
+  details.textContent="Code: "+(emp.employee_code||"")+"\nUsername: "+(emp.username||"")+"\nRole: "+(emp.role||"employee");
+  details.style.whiteSpace="pre-line";
+  const status=document.createElement("p");
+  const active=emp.status==="active";
+  status.className=active?"status-active":"status-inactive";
+  status.textContent="Status: "+(active?"Active":"Inactive");
+  const actions=document.createElement("div");
+  actions.className="employee-actions";
+  const edit=document.createElement("button");
+  edit.type="button";edit.className="small-btn";edit.textContent="Edit Details";
+  edit.onclick=()=>editEmployee(emp);
+  const toggle=document.createElement("button");
+  toggle.type="button";toggle.textContent=active?"Make Inactive":"Make Active";
+  toggle.onclick=()=>toggleEmployee(emp);
+  const password=document.createElement("button");
+  password.type="button";password.className="small-btn";password.textContent="Change Password";
+  password.onclick=()=>changeEmployeePassword(emp);
+  const del=document.createElement("button");
+  del.type="button";del.className="delete";del.textContent="Delete Employee";
+  del.onclick=()=>deleteEmployee(emp);
+  actions.append(edit,toggle,password,del);
+  card.append(title,details,status,actions);
+  area.appendChild(card);
+ });
+}
+
+async function editEmployee(emp){
+ const name=prompt("Employee Name:",emp.name||"");
+ if(name===null)return;
+ const username=prompt("Username:",emp.username||"");
+ if(username===null)return;
+ if(!name.trim()||!username.trim()){alert("Name ও Username খালি রাখা যাবে না");return;}
+ try{
+  await employeeApi("/admin/employees/update",{
+   method:"POST",body:JSON.stringify({id:emp.id,name:name.trim(),username:username.trim()})
+  });
+  alert("Employee details updated");await loadEmployees();
+ }catch(error){alert(error.message);}
+}
+
+async function toggleEmployee(emp){
+ const next=emp.status==="active"?"inactive":"active";
+ if(!confirm("Employee status "+next+" করবেন?"))return;
+ try{
+  await employeeApi("/admin/employees/update",{
+   method:"POST",body:JSON.stringify({id:emp.id,status:next})
+  });
+  await loadEmployees();
+ }catch(error){alert(error.message);}
+}
+
+async function changeEmployeePassword(emp){
+ const password=prompt("নতুন Password দিন (কমপক্ষে ৮ অক্ষর):");
+ if(password===null)return;
+ if(password.length<8){alert("Password কমপক্ষে ৮ অক্ষরের হতে হবে");return;}
+ try{
+  await employeeApi("/admin/employees/update",{
+   method:"POST",body:JSON.stringify({id:emp.id,password})
+  });
+  alert("Password updated. আগের Employee session বন্ধ হয়েছে।");
+ }catch(error){alert(error.message);}
+}
+
+async function deleteEmployee(emp){
+ if(!confirm((emp.name||"এই Employee")+"-কে স্থায়ীভাবে Delete করবেন?"))return;
+ try{
+  await employeeApi("/admin/employees/delete",{
+   method:"POST",body:JSON.stringify({id:emp.id})
+  });
+  alert("Employee deleted");await loadEmployees();
+ }catch(error){alert(error.message);}
+}
+
+async function loadEmployeeActivity(){
+ const area=document.getElementById("employeeActivity");
+ area.textContent="Loading activity...";
+ try{
+  const result=await employeeApi("/admin/employees/activity");
+  const rows=result.activities||[];
+  area.innerHTML="";
+  if(!rows.length){area.textContent="কোনো Activity পাওয়া যায়নি";return;}
+  rows.forEach(item=>{
+   const div=document.createElement("div");
+   div.className="activity-item";
+   const name=item.name||"Employee";
+   div.textContent=name+" ("+(item.employee_code||"")+") — "+(item.activity||"")+" — "+(item.details||"")+" — "+(item.created_at||"");
+   area.appendChild(div);
+  });
+ }catch(error){area.textContent="Activity load error: "+error.message;}
+}
+
 </script>
 
 </body>
