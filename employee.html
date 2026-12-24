@@ -44,6 +44,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <label for="details">পণ্যের বিবরণ</label><textarea id="details" maxlength="5000"></textarea>
 <button class="wide" id="requestBtn" type="submit">Admin Approval-এর জন্য পাঠান</button><div id="requestMsg" aria-live="polite"></div>
 </form></div>
+
+<div class="card"><div class="profile"><div><h2>পণ্য বিক্রয়</h2><p class="muted">অনুমোদিত পণ্য থেকে বিক্রয় করুন। Stock ও বিক্রয়মূল্য সার্ভার থেকে যাচাই হবে।</p></div><button class="secondary" id="loadSaleProducts" type="button">পণ্য Refresh</button></div>
+<label for="saleSearch">পণ্য খুঁজুন</label><input id="saleSearch" placeholder="পণ্যের নাম বা Barcode">
+<div id="saleProducts" class="muted">পণ্য লোড করতে Refresh চাপুন।</div>
+<hr style="border:0;border-top:1px solid #edf1ee;margin:16px 0">
+<h2>বিক্রয়ের তালিকা</h2>
+<div class="grid"><div><label for="saleCustomer">Customer Name</label><input id="saleCustomer" maxlength="160"></div><div><label for="salePhone">Phone Number</label><input id="salePhone" maxlength="40"></div></div>
+<div id="saleCart" class="muted">কোনো পণ্য যোগ করা হয়নি।</div>
+<label for="saleDiscount">Discount (টাকা)</label><input id="saleDiscount" type="number" min="0" step="0.01" value="0">
+<h2 id="saleTotal">Total: ৳0.00</h2>
+<button class="wide" id="completeSale" type="button">বিক্রয় সম্পন্ন ও Invoice তৈরি</button><div id="saleMsg" aria-live="polite"></div>
+<div id="employeeInvoice" class="hidden" style="border:1px dashed #9ab7a3;padding:14px;margin-top:14px;border-radius:8px"><h2>Sales Invoice</h2><div id="employeeInvoiceInfo"></div><div id="employeeInvoiceItems"></div><h3 id="employeeInvoiceTotal"></h3><button type="button" id="printEmployeeInvoice">Print Invoice</button></div>
+</div>
+
 <div class="card"><div class="profile"><h2>আমার Activity</h2><button class="secondary" id="refreshActivity" type="button">Refresh</button></div><div id="activityList" class="muted">Activity লোড হচ্ছে...</div></div>
 </section>
 <footer>Agro Science Animal Health · Employee Portal</footer>
@@ -72,6 +86,64 @@ async function login(){clearMessage('loginMsg');const username=$('username').val
 async function restoreSession(){if(!token)return;try{const data=await api('/employee/me');showDashboard(data.employee);}catch(e){signOutLocal();}}
 async function logout(){try{await api('/employee/logout',{method:'POST',body:'{}'});}catch(e){}signOutLocal();showMessage('loginMsg','আপনি Logout করেছেন।',true);}
 async function loadActivity(){const box=$('activityList');box.textContent='লোড হচ্ছে...';try{const data=await api('/employee/activity');const items=data.activities||[];if(!items.length){box.textContent='এখনও কোনো Activity নেই।';return;}box.innerHTML=items.map(item=>'<div class="activity"><strong>'+escapeHtml(item.activity)+'</strong><div>'+escapeHtml(item.details)+'</div><small>'+escapeHtml(item.created_at||'')+'</small></div>').join('');}catch(e){box.textContent=e.message;}}
+
+const saleProducts=[], saleCart=[];
+function saleMoney(v){return '৳'+Number(v||0).toFixed(2);}
+function saleMsg(t,ok=false){showMessage('saleMsg',t,ok);}
+function drawSaleProducts(){
+ const q=$('saleSearch').value.trim().toLowerCase();
+ const list=saleProducts.filter(p=>String(p.name||'').toLowerCase().includes(q)||String(p.barcode||'').toLowerCase().includes(q));
+ const box=$('saleProducts');
+ if(!list.length){box.textContent='কোনো পণ্য পাওয়া যায়নি।';return;}
+ box.innerHTML=list.map(p=>'<div class="activity"><b>'+escapeHtml(p.name)+'</b><div>Barcode: '+escapeHtml(p.barcode)+' · Stock: '+escapeHtml(p.stock)+' '+escapeHtml(p.unit||'pcs')+'</div><div>দাম: '+saleMoney(p.sale_price)+'</div><button type="button" data-add-barcode="'+escapeHtml(p.barcode)+'">Cart-এ যোগ করুন</button></div>').join('');
+ box.querySelectorAll('[data-add-barcode]').forEach(btn=>btn.addEventListener('click',()=>addSaleItem(btn.getAttribute('data-add-barcode'))));
+}
+async function loadSaleProducts(){
+ $('loadSaleProducts').disabled=true;
+ try{const data=await api('/employee/sales/products');saleProducts.splice(0,saleProducts.length,...(data.products||[]));drawSaleProducts();saleMsg('পণ্য ও Stock লোড হয়েছে।',true);}
+ catch(err){saleMsg(err.message);}
+ finally{$('loadSaleProducts').disabled=false;}
+}
+function addSaleItem(barcode){
+ const p=saleProducts.find(x=>x.barcode===barcode);if(!p)return;
+ if(Number(p.stock)<=0){saleMsg('এই পণ্যের Stock নেই।');return;}
+ const old=saleCart.find(x=>x.barcode===barcode);
+ if(old){if(old.quantity+1>Number(p.stock)){saleMsg('Stock-এর চেয়ে বেশি বিক্রি করা যাবে না।');return;}old.quantity++;}
+ else saleCart.push({barcode:p.barcode,name:p.name,quantity:1,unit:p.unit||'pcs',unit_price:Number(p.sale_price),stock:Number(p.stock)});
+ drawSaleCart();
+}
+function drawSaleCart(){
+ const box=$('saleCart');
+ if(!saleCart.length){box.textContent='কোনো পণ্য যোগ করা হয়নি।';$('saleTotal').textContent='Total: ৳0.00';return;}
+ box.innerHTML=saleCart.map((p,i)=>'<div class="activity"><b>'+escapeHtml(p.name)+'</b><div>Stock: '+escapeHtml(p.stock)+' · '+saleMoney(p.unit_price)+'</div><div class="grid"><input aria-label="পরিমাণ" type="number" min="0.01" step="0.01" max="'+p.stock+'" value="'+p.quantity+'" data-sale-qty="'+i+'"><button type="button" class="danger" data-sale-remove="'+i+'">বাদ দিন</button></div><div>মোট: '+saleMoney(p.quantity*p.unit_price)+'</div></div>').join('');
+ box.querySelectorAll('[data-sale-qty]').forEach(input=>input.addEventListener('change',()=>{const i=Number(input.dataset.saleQty),qty=Number(input.value);if(!Number.isFinite(qty)||qty<=0||qty>saleCart[i].stock){saleMsg('সঠিক পরিমাণ দিন।');drawSaleCart();return;}saleCart[i].quantity=qty;drawSaleCart();}));
+ box.querySelectorAll('[data-sale-remove]').forEach(btn=>btn.addEventListener('click',()=>{saleCart.splice(Number(btn.dataset.saleRemove),1);drawSaleCart();}));
+ const subtotal=saleCart.reduce((sum,p)=>sum+p.quantity*p.unit_price,0),discount=Math.max(0,Number($('saleDiscount').value)||0);
+ $('saleTotal').textContent='Total: '+saleMoney(Math.max(0,subtotal-discount));
+}
+async function finishEmployeeSale(){
+ clearMessage('saleMsg');
+ if(!saleCart.length){saleMsg('আগে Cart-এ পণ্য যোগ করুন।');return;}
+ const discount=Number($('saleDiscount').value)||0,subtotal=saleCart.reduce((sum,p)=>sum+p.quantity*p.unit_price,0);
+ if(!Number.isFinite(discount)||discount<0||discount>subtotal){saleMsg('Discount সঠিকভাবে লিখুন।');return;}
+ $('completeSale').disabled=true;
+ try{
+  const data=await api('/employee/sales/create',{method:'POST',body:JSON.stringify({customer_name:$('saleCustomer').value.trim(),customer_phone:$('salePhone').value.trim(),discount,items:saleCart.map(p=>({barcode:p.barcode,quantity:p.quantity}))})});
+  saleMsg('বিক্রয় সফল! Invoice: '+data.invoice_number,true);
+  $('employeeInvoiceInfo').textContent='Invoice: '+data.invoice_number+' | Customer: '+($('saleCustomer').value.trim()||'—')+' | Phone: '+($('salePhone').value.trim()||'—');
+  $('employeeInvoiceItems').innerHTML=data.items.map(p=>'<div class="activity">'+escapeHtml(p.product_name)+' · '+escapeHtml(p.quantity)+' × '+saleMoney(p.unit_price)+' = '+saleMoney(p.line_total)+'</div>').join('');
+  $('employeeInvoiceTotal').textContent='Subtotal: '+saleMoney(data.subtotal)+' · Discount: '+saleMoney(data.discount)+' · Total: '+saleMoney(data.total);
+  $('employeeInvoice').classList.remove('hidden');
+  saleCart.splice(0,saleCart.length);$('saleCustomer').value='';$('salePhone').value='';$('saleDiscount').value='0';drawSaleCart();await loadSaleProducts();await loadActivity();
+ }catch(err){saleMsg(err.message);}
+ finally{$('completeSale').disabled=false;}
+}
+$('loadSaleProducts').addEventListener('click',loadSaleProducts);
+$('saleSearch').addEventListener('input',drawSaleProducts);
+$('saleDiscount').addEventListener('input',drawSaleCart);
+$('completeSale').addEventListener('click',finishEmployeeSale);
+$('printEmployeeInvoice').addEventListener('click',()=>window.print());
+
 $('loginBtn').addEventListener('click',login);$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login();});$('logoutBtn').addEventListener('click',logout);$('refreshActivity').addEventListener('click',loadActivity);
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();clearMessage('requestMsg');const payload={name:$('pname').value.trim(),category:$('category').value,barcode:$('barcode').value.trim(),manufacturer:$('manufacturer').value.trim(),batch_number:$('batch').value,expiry_date:$('expiry').value,composition:$('composition').value.trim(),details:$('details').value.trim()};if(!payload.name||!payload.category||!payload.barcode){showMessage('requestMsg','পণ্যের নাম, Category ও Barcode আবশ্যক।');return;}$('requestBtn').disabled=true;$('requestBtn').textContent='পাঠানো হচ্ছে...';try{const data=await api('/employee/products/request',{method:'POST',body:JSON.stringify(payload)});showMessage('requestMsg',(data.message||'Request পাঠানো হয়েছে')+(data.request_id?' · Request ID: '+data.request_id:''),true);$('requestForm').reset();await loadActivity();}catch(err){showMessage('requestMsg',err.message);}finally{$('requestBtn').disabled=false;$('requestBtn').textContent='Admin Approval-এর জন্য পাঠান';}});
 restoreSession();
