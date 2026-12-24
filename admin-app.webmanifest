@@ -1,0 +1,17 @@
+{
+  "id": "./admin-app.html",
+  "name": "Agro Science Animal Health Admin",
+  "short_name": "ASAH Admin",
+  "description": "Agro Science Animal Health business management app",
+  "lang": "bn",
+  "start_url": "./admin-app.html?source=installed-app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f1",
+  "theme_color": "#087a43",
+  "icons": [
+    {"src":"./assets/app-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./assets/app-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}
