@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087a43">
+<link rel="manifest" href="./employee-app.webmanifest">
 <meta name="robots" content="noindex,nofollow">
 <title>Employee Dashboard | Agro Science Animal Health</title>
 <style>
@@ -22,7 +24,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-<header><h1>Agro Science Animal Health</h1><p>Employee Portal · কর্মচারী ড্যাশবোর্ড</p></header>
+<header><h1>Agro Science Animal Health</h1><p>Employee Portal · কর্মচারী ড্যাশবোর্ড</p><button id="installEmployeeApp" type="button" style="margin-top:12px;background:#fff;color:#087a43">মোবাইলে Employee App Install করুন</button></header>
 <main>
 <section class="card" id="loginCard">
 <h2>কর্মচারী Login</h2><p class="muted">Admin থেকে তৈরি করা Username ও Password ব্যবহার করুন।</p>
@@ -150,6 +152,16 @@ $('loginBtn').addEventListener('click',login);$('password').addEventListener('ke
 $('requestForm').addEventListener('submit',async e=>{e.preventDefault();clearMessage('requestMsg');const payload={name:$('pname').value.trim(),category:$('category').value,barcode:$('barcode').value.trim(),manufacturer:$('manufacturer').value.trim(),batch_number:$('batch').value,expiry_date:$('expiry').value,composition:$('composition').value.trim(),details:$('details').value.trim()};if(!payload.name||!payload.category||!payload.barcode){showMessage('requestMsg','পণ্যের নাম, Category ও Barcode আবশ্যক।');return;}$('requestBtn').disabled=true;$('requestBtn').textContent='পাঠানো হচ্ছে...';try{const data=await api('/employee/products/request',{method:'POST',body:JSON.stringify(payload)});showMessage('requestMsg',(data.message||'Request পাঠানো হয়েছে')+(data.request_id?' · Request ID: '+data.request_id:''),true);$('requestForm').reset();await loadActivity();}catch(err){showMessage('requestMsg',err.message);}finally{$('requestBtn').disabled=false;$('requestBtn').textContent='Admin Approval-এর জন্য পাঠান';}});
 restoreSession();
 })();
+</script>
+<script>
+let employeeInstallPrompt=null;
+const employeeInstallButton=document.getElementById("installEmployeeApp");
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();employeeInstallPrompt=event;});
+employeeInstallButton.addEventListener("click",async()=>{
+ if(!employeeInstallPrompt){alert("Chrome-এর ⋮ মেনু খুলে Install app অথবা Add to Home screen নির্বাচন করুন।");return;}
+ employeeInstallPrompt.prompt();await employeeInstallPrompt.userChoice;employeeInstallPrompt=null;
+});
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{}));}
 </script>
 </body>
 </html>
