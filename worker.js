@@ -189,6 +189,38 @@ success: true,
 requests: result.results
 });
 }
+// ADMIN: CREATE AN APPROVED PRODUCT DIRECTLY
+if (request.method === "POST" && path === "/admin/products/create") {
+if (!isAdmin()) return reply({ success: false, message: "Unauthorized" }, 401);
+const data = await request.json();
+const name = String(data.name || "").trim();
+const category = String(data.category || "").trim();
+const composition = String(data.composition || "").trim();
+const details = String(data.details || "").trim();
+const batchNumber = String(data.batch_number || "").trim();
+const expiryDate = String(data.expiry_date || "").trim();
+const packSize = String(data.pack_size || "").trim();
+if (!name || !category) return reply({ success: false, message: "Product name and category required" }, 400);
+if (data.image_data && (typeof data.image_data !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(data.image_data) || data.image_data.length > 200000)) {
+return reply({ success: false, message: "Product image must be JPG, PNG or WebP and under the upload limit. Please choose a smaller image." }, 400);
+}
+let barcode = "";
+for (let attempt = 0; attempt < 5; attempt++) {
+const random = crypto.getRandomValues(new Uint8Array(5));
+const suffix = Array.from(random, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+barcode = "ASAH-" + Date.now().toString(36).toUpperCase() + "-" + suffix;
+const exists = await env.DB.prepare("SELECT id FROM products WHERE barcode = ?").bind(barcode).first();
+if (!exists) break;
+barcode = "";
+}
+if (!barcode) return reply({ success: false, message: "Unique product code তৈরি করা যায়নি। আবার চেষ্টা করুন।" }, 500);
+await env.DB.prepare(`
+INSERT INTO products
+(name, category, composition, barcode, details, batch_number, expiry_date, image_data, pack_size, status)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')
+`).bind(name, category, composition, barcode, details, batchNumber, expiryDate, data.image_data || null, packSize).run();
+return reply({ success: true, message: "Product created and approved", barcode }, 201);
+}
 // ADMIN: VIEW APPROVED PRODUCTS
 if (request.method === "GET" && path === "/admin/products") {
 if (!isAdmin()) {
