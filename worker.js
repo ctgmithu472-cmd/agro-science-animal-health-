@@ -606,6 +606,83 @@ GROUP BY date(created_at) ORDER BY sale_date DESC LIMIT 60
 return reply({ success: true, from, to, summary: summary || { invoice_count: 0, subtotal: 0, commission: 0, total: 0 },
 top_products: products.results || [], daily: daily.results || [] });
 }
+
+// EMPLOYEE SALES: approved products and live stock; employee session required
+if (request.method === "GET" && path === "/employee/sales/products") {
+const employee = await getEmployee();
+if (!employee) return reply({ success: false, message: "Unauthorized" }, 401);
+const result = await env.DB.prepare(`
+SELECT p.id AS product_id, p.name, p.category, p.barcode, p.sale_price,
+COALESCE(p.pack_size, '') AS pack_size,
+COALESCE(s.quantity, 0) AS stock,
+COALESCE(s.unit, 'pcs') AS unit
+FROM products p
+LEFT JOIN stock_balances s ON s.product_id = p.id
+WHERE p.status = 'approved' AND COALESCE(p.sale_price, 0) > 0
+ORDER BY p.name
+`).all();
+return reply({ success: true, products: result.results || [] });
+}
+// EMPLOYEE SALES: create invoice, atomically reduce stock, and log employee attribution
+if (request.method === "POST" && path === "/employee/sales/create") {
+const employee = await getEmployee();
+if (!employee) return reply({ success: false, message: "Unauthorized" }, 401);
+const data = await request.json();
+if (!Array.isArray(data.items) || !data.items.length) return reply({ success: false, message: "At least one product is required" }, 400);
+const customerName = String(data.customer_name || "").trim();
+const customerPhone = String(data.customer_phone || "").trim();
+const customerAddress = String(data.customer_address || "").trim();
+const discount = Number(data.discount ?? 0);
+if (!Number.isFinite(discount) || discount < 0) return reply({ success: false, message: "Invalid discount" }, 400);
+const quantities = new Map();
+for (const item of data.items) {
+const barcode = String(item.barcode || "").trim();
+const quantity = Number(item.quantity);
+if (!barcode || !Number.isFinite(quantity) || quantity <= 0) return reply({ success: false, message: "Invalid product or quantity" }, 400);
+quantities.set(barcode, (quantities.get(barcode) || 0) + quantity);
+}
+const saleItems = [];
+let subtotal = 0;
+for (const [barcode, quantity] of quantities.entries()) {
+const product = await env.DB.prepare(`
+SELECT p.id, p.name, p.barcode, p.sale_price,
+COALESCE(p.pack_size, '') AS pack_size,
+COALESCE(s.quantity, 0) AS stock,
+COALESCE(s.unit, 'pcs') AS unit
+FROM products p LEFT JOIN stock_balances s ON s.product_id = p.id
+WHERE p.barcode = ? AND p.status = 'approved'
+`).bind(barcode).first();
+if (!product) return reply({ success: false, message: "Product not found: " + barcode }, 404);
+if (Number(product.sale_price) <= 0) return reply({ success: false, message: "Selling price not set: " + product.name }, 400);
+if (Number(product.stock) < quantity) return reply({ success: false, message: "Insufficient stock: " + product.name }, 400);
+const unitPrice = Number(product.sale_price);
+const lineTotal = Math.round(quantity * unitPrice * 100) / 100;
+subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+saleItems.push({ product_id: product.id, product_name: product.name, barcode: product.barcode, quantity, unit: product.unit, pack_size: product.pack_size || "", unit_price: unitPrice, line_total: lineTotal });
+}
+if (discount > subtotal) return reply({ success: false, message: "Discount cannot exceed subtotal" }, 400);
+const total = Math.round((subtotal - discount) * 100) / 100;
+const invoiceNumber = "ASAH-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+const statements = [env.DB.prepare(`
+INSERT INTO sales (invoice_number, customer_name, customer_phone, customer_address, subtotal, discount, commission, total)
+VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+`).bind(invoiceNumber, customerName, customerPhone, customerAddress, subtotal, discount, total)];
+for (const item of saleItems) {
+statements.push(env.DB.prepare(`UPDATE stock_balances SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ? AND quantity >= ?`).bind(item.quantity, item.product_id, item.quantity));
+statements.push(env.DB.prepare(`
+INSERT INTO stock_movements (product_id, movement_type, quantity, note)
+SELECT ?, 'out', ?, ? WHERE changes() = 1
+UNION ALL SELECT NULL, 'out', ?, ? WHERE changes() = 0
+`).bind(item.product_id, item.quantity, "Employee sale " + invoiceNumber, item.quantity, "Employee sale " + invoiceNumber));
+statements.push(env.DB.prepare(`INSERT INTO sale_items (sale_id, product_id, product_name, barcode, quantity, unit, unit_price, line_total, pack_size) VALUES ((SELECT id FROM sales WHERE invoice_number = ?), ?, ?, ?, ?, ?, ?, ?, ?)`).bind(invoiceNumber, item.product_id, item.product_name, item.barcode, item.quantity, item.unit, item.unit_price, item.line_total, item.pack_size || ""));
+}
+let batchResult;
+try { batchResult = await env.DB.batch(statements); }
+catch (error) { return reply({ success: false, message: "Sale not completed; stock may have changed. Refresh and retry." }, 409); }
+await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, details) VALUES (?, ?, ?)").bind(employee.id, "sale", "Created invoice " + invoiceNumber + " · Total " + total).run();
+return reply({ success: true, message: "Sale completed", invoice_number: invoiceNumber, sale_id: batchResult?.[0]?.meta?.last_row_id ?? null, subtotal, discount, total, items: saleItems });
+}
+
 // DEFAULT
 // EMPLOYEE MANAGEMENT
 if (request.method === "POST" && path === "/employee/login") {
