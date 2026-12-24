@@ -730,7 +730,10 @@ statements.push(env.DB.prepare(`INSERT INTO sale_items (sale_id, product_id, pro
 let batchResult;
 try { batchResult = await env.DB.batch(statements); }
 catch (error) { return reply({ success: false, message: "Sale not completed; stock may have changed. Refresh and retry." }, 409); }
+// Activity logging is secondary: a logging failure must not turn a completed sale into an apparent failure.
+try {
 await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, details) VALUES (?, ?, ?)").bind(employee.id, "sale", "Created invoice " + invoiceNumber + " · Total " + total).run();
+} catch (_) {}
 return reply({ success: true, message: "Sale completed", invoice_number: invoiceNumber, sale_id: batchResult?.[0]?.meta?.last_row_id ?? null, subtotal, discount, total, items: saleItems });
 }
 
