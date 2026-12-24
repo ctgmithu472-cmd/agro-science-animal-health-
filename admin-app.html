@@ -74,6 +74,6 @@ installBtn.addEventListener("click",async()=>{
  if(!installPrompt){alert("Chrome-এর ⋮ মেনু খুলে 'Install app' অথবা 'Add to Home screen' নির্বাচন করুন।");return;}
  installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;
 });
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./admin-app-sw.js",{scope:"./"}).catch(()=>{}));}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(()=>{}));}
 </script>
 </body></html>
