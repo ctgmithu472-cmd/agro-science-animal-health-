@@ -840,17 +840,9 @@ FROM employee_activity a JOIN employees e ON e.id = a.employee_id ORDER BY a.id 
 return reply({ success: true, activities: rows.results || [] });
 }
 if (request.method === "GET" && path === "/") {
-const accept = request.headers.get("Accept") || "";
-if (accept.includes("text/html")) {
 const verificationTag = '<meta name="google-site-verification" content="gNRRjD4Tdg9u59y4kfaHYNNlXHDKfbZZ34pel_jvvdM" />';
-const body = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>" + verificationTag + "<title>Agro Science Animal Health</title><meta name='description' content='Agro Science Animal Health veterinary product information and authenticity verification'></head><body><h1>Agro Science Animal Health</h1><p>Product information and authenticity verification service.</p></body></html>";
+const body = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>" + verificationTag + "<title>Agro Science Animal Health</title><meta name='description' content='Agro Science Animal Health veterinary product information and authenticity verification'></head><body><h1>Agro Science Animal Health</h1><p>Product information and authenticity verification service.</p><p>Product, Stock, Sales, Employee, Expiry and Public Product SEO API is running.</p></body></html>";
 return new Response(body, { headers: pageHeaders });
-}
-return reply({
-success: true,
-company: "Agro Science Animal Health",
-message: "Product, Stock, Sales, Employee, Expiry and Public Product SEO API is running"
-});
 }
 return reply({
 success: false,
