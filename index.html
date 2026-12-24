@@ -4,6 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087a43">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/app-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <title>Agro Science Animal Health</title>
 
 <script src="https://unpkg.com/html5-qrcode"></script>
@@ -101,6 +105,8 @@ Stop Scanner
 </div>
 
 <footer>
+<button id="installAppButton" type="button" style="max-width:320px;background:#123e70">Install Agro Science App</button>
+<p>মোবাইলে অ্যাপ হিসেবে ব্যবহার করুন</p>
 © 2026 Agro Science Animal Health
 </footer>
 
@@ -385,5 +391,38 @@ window.addEventListener("load",()=>{
 
 </script>
 
+
+<script>
+let deferredInstallPrompt = null;
+const installButton = document.getElementById("installAppButton");
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installButton.textContent = "Install Agro Science App";
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    alert("Chrome-এর উপরের ⋮ মেনু খুলে 'Install app' অথবা 'Add to Home screen' নির্বাচন করুন।");
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+});
+
+window.addEventListener("appinstalled", () => {
+  installButton.textContent = "App Installed";
+  installButton.disabled = true;
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", {scope: "./"})
+      .catch(error => console.warn("App offline shell registration failed:", error));
+  });
+}
+</script>
 </body>
 </html>
