@@ -126,7 +126,7 @@ function getProductCode(value){
   if(queryCode) return queryCode.trim();
 
   // /product/CODE URL
-  const productMatch = url.pathname.match(/\\/product\\/([^/]+)\\/?$/i);
+  const productMatch = url.pathname.match(/\/product\/([^/]+)\/?$/i);
   if(productMatch) return decodeURIComponent(productMatch[1]).trim();
 
  }catch(error){}
