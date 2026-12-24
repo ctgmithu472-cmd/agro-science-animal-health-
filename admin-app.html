@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087a43">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="./admin-app.webmanifest">
+<link rel="icon" href="./assets/app-icon-192.png">
+<title>Admin App | Agro Science Animal Health</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f1;color:#183b2a;font-family:Arial,"Noto Sans Bengali",sans-serif}
+header{background:#087a43;color:white;text-align:center;padding:25px 15px}header h1{font-size:22px;margin:0 0 7px}header p{margin:0;font-size:14px}
+main{max-width:760px;margin:18px auto;padding:0 14px 35px}.intro,.notice{background:#fff;border-radius:13px;padding:16px;margin:14px 0;box-shadow:0 2px 9px #0000000d}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+a.tile{display:block;text-decoration:none;color:#183b2a;background:#fff;border:1px solid #dce7df;border-radius:13px;padding:17px;min-height:112px;box-shadow:0 2px 8px #0000000a}
+.tile b{display:block;color:#087a43;font-size:16px;margin-bottom:7px}.tile span{font-size:13px;color:#607268;line-height:1.45}
+button{width:100%;padding:14px;border:0;border-radius:9px;background:#123e70;color:white;font-size:16px;font-weight:bold;margin-top:10px}
+.notice{font-size:13px;line-height:1.6;color:#52645a}.notice b{color:#183b2a}
+footer{text-align:center;color:#718077;font-size:12px;padding:20px}
+@media(max-width:430px){.grid{grid-template-columns:1fr}.tile{min-height:0}}
+</style>
+</head>
+<body>
+<header><h1>Agro Science Animal Health</h1><p>Business Management · Admin App</p></header>
+<main>
+<section class="intro"><h2>Admin Dashboard</h2><p>প্রয়োজনীয় ম্যানেজমেন্ট বিভাগ বেছে নিন। প্রতিটি বিভাগে প্রবেশের সময় Admin Login প্রয়োজন হতে পারে।</p><button id="installBtn" type="button">মোবাইলে অ্যাপ Install করুন</button></section>
+<section class="grid">
+<a class="tile" href="./admin.html"><b>পণ্য ব্যবস্থাপনা</b><span>নতুন পণ্য, অনুমোদন, Barcode ও QR Code</span></a>
+<a class="tile" href="./stock.html"><b>Stock Management</b><span>স্টক যোগ, কমানো ও Stock History</span></a>
+<a class="tile" href="./sales.html"><b>Sales & Invoice</b><span>বিক্রয়, Customer ও Invoice তৈরি</span></a>
+<a class="tile" href="./reports.html"><b>Business Reports</b><span>বিক্রয় ও Invoice রিপোর্ট</span></a>
+<a class="tile" href="./expiry.html"><b>Expiry Alerts</b><span>মেয়াদ শেষ ও মেয়াদ ঘনিয়ে আসা পণ্য</span></a>
+<a class="tile" href="./approval.html"><b>Product Approval</b><span>Employee-এর পাঠানো পণ্য যাচাই ও অনুমোদন</span></a>
+<a class="tile" href="./employee.html"><b>Employee Portal</b><span>কর্মচারীদের নিজস্ব Username ও Password Login</span></a>
+<a class="tile" href="./index.html"><b>Public Product Verification</b><span>ক্রেতাদের জন্য পণ্য যাচাই পেজ</span></a>
+</section>
+<section class="notice"><b>নিরাপত্তা:</b> Admin Secret কাউকে দেবেন না এবং অন্যের ফোনে সংরক্ষণ করবেন না। Employee-দের জন্য আলাদা Employee Login ব্যবহার করুন। এই Dashboard-এ কোনো Admin Secret সংরক্ষণ করা হয় না।</section>
+</main>
+<footer>© 2026 Agro Science Animal Health</footer>
+<script>
+let installPrompt=null;const installBtn=document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
+installBtn.addEventListener("click",async()=>{
+ if(!installPrompt){alert("Chrome-এর ⋮ মেনু খুলে 'Install app' অথবা 'Add to Home screen' নির্বাচন করুন।");return;}
+ installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;
+});
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./admin-app-sw.js",{scope:"./"}).catch(()=>{}));}
+</script>
+</body></html>
