@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.agroscience.animalhealth'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.agroscience.animalhealth'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    flavorDimensions += 'edition'
+    productFlavors {
+        admin {
+            dimension 'edition'
+            applicationIdSuffix '.admin'
+            resValue 'string', 'app_name', 'Agro Science Admin'
+            buildConfigField 'String', 'APP_START_URL', '"https://ctgmithu472-cmd.github.io/agro-science-animal-health-/admin-app.html"'
+        }
+        employee {
+            dimension 'edition'
+            applicationIdSuffix '.employee'
+            resValue 'string', 'app_name', 'Agro Science Employee'
+            buildConfigField 'String', 'APP_START_URL', '"https://ctgmithu472-cmd.github.io/agro-science-animal-health-/employee.html"'
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
