@@ -607,6 +607,39 @@ return reply({ success: true, from, to, summary: summary || { invoice_count: 0, 
 top_products: products.results || [], daily: daily.results || [] });
 }
 
+// DEFAULT
+// EMPLOYEE MANAGEMENT
+if (request.method === "POST" && path === "/employee/login") {
+const data = await request.json();
+const username = String(data.username || "").trim();
+const password = String(data.password || "");
+if (!username || !password) return reply({ success: false, message: "Username and password required" }, 400);
+const employee = await env.DB.prepare(
+"SELECT id, employee_code, name, username, password_hash, role, COALESCE(status, 'active') AS status FROM employees WHERE username = ?"
+).bind(username).first();
+if (!employee || employee.status !== "active") return reply({ success: false, message: "Invalid login or inactive account" }, 401);
+const [saltHex, storedHex] = String(employee.password_hash || "").split(":");
+if (!saltHex || !storedHex) return reply({ success: false, message: "Account password data is invalid" }, 401);
+const salt = Uint8Array.from(saltHex.match(/.{1,2}/g).map(x => parseInt(x, 16)));
+const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
+const checkHex = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
+if (checkHex !== storedHex) return reply({ success: false, message: "Invalid login or inactive account" }, 401);
+const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+const token = Array.from(tokenBytes, b => b.toString(16).padStart(2, "0")).join("");
+const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+await env.DB.prepare("INSERT INTO employee_sessions (employee_id, token, expires_at) VALUES (?, ?, ?)").bind(employee.id, token, expiresAt).run();
+await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, details) VALUES (?, ?, ?)").bind(employee.id, "login", "Employee logged in").run();
+return reply({ success: true, token, expires_at: expiresAt, employee: { id: employee.id, employee_code: employee.employee_code, name: employee.name, username: employee.username, role: employee.role } });
+}
+const getEmployee = async () => {
+const token = request.headers.get("X-Employee-Token");
+if (!token) return null;
+return await env.DB.prepare(`SELECT e.id, e.employee_code, e.name, e.username, e.role
+FROM employee_sessions s JOIN employees e ON e.id = s.employee_id
+WHERE s.token = ? AND s.expires_at > ? AND e.status = 'active'`).bind(token, new Date().toISOString()).first();
+};
+
 // EMPLOYEE SALES: approved products and live stock; employee session required
 if (request.method === "GET" && path === "/employee/sales/products") {
 const employee = await getEmployee();
@@ -683,38 +716,6 @@ await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, deta
 return reply({ success: true, message: "Sale completed", invoice_number: invoiceNumber, sale_id: batchResult?.[0]?.meta?.last_row_id ?? null, subtotal, discount, total, items: saleItems });
 }
 
-// DEFAULT
-// EMPLOYEE MANAGEMENT
-if (request.method === "POST" && path === "/employee/login") {
-const data = await request.json();
-const username = String(data.username || "").trim();
-const password = String(data.password || "");
-if (!username || !password) return reply({ success: false, message: "Username and password required" }, 400);
-const employee = await env.DB.prepare(
-"SELECT id, employee_code, name, username, password_hash, role, COALESCE(status, 'active') AS status FROM employees WHERE username = ?"
-).bind(username).first();
-if (!employee || employee.status !== "active") return reply({ success: false, message: "Invalid login or inactive account" }, 401);
-const [saltHex, storedHex] = String(employee.password_hash || "").split(":");
-if (!saltHex || !storedHex) return reply({ success: false, message: "Account password data is invalid" }, 401);
-const salt = Uint8Array.from(saltHex.match(/.{1,2}/g).map(x => parseInt(x, 16)));
-const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
-const checkHex = Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
-if (checkHex !== storedHex) return reply({ success: false, message: "Invalid login or inactive account" }, 401);
-const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-const token = Array.from(tokenBytes, b => b.toString(16).padStart(2, "0")).join("");
-const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-await env.DB.prepare("INSERT INTO employee_sessions (employee_id, token, expires_at) VALUES (?, ?, ?)").bind(employee.id, token, expiresAt).run();
-await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, details) VALUES (?, ?, ?)").bind(employee.id, "login", "Employee logged in").run();
-return reply({ success: true, token, expires_at: expiresAt, employee: { id: employee.id, employee_code: employee.employee_code, name: employee.name, username: employee.username, role: employee.role } });
-}
-const getEmployee = async () => {
-const token = request.headers.get("X-Employee-Token");
-if (!token) return null;
-return await env.DB.prepare(`SELECT e.id, e.employee_code, e.name, e.username, e.role
-FROM employee_sessions s JOIN employees e ON e.id = s.employee_id
-WHERE s.token = ? AND s.expires_at > ? AND e.status = 'active'`).bind(token, new Date().toISOString()).first();
-};
 if (request.method === "GET" && path === "/employee/me") {
 const employee = await getEmployee();
 if (!employee) return reply({ success: false, message: "Unauthorized" }, 401);
