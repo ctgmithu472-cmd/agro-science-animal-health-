@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Employee Dashboard | Agro Science Animal Health</title>
+<style>
+:root{--green:#087a43;--dark:#17412d;--bg:#f2f6f3;--line:#dce7df;--muted:#607268;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--dark);font-family:Arial,"Noto Sans Bengali",sans-serif}
+header{background:var(--green);color:#fff;padding:20px 15px;text-align:center}header h1{font-size:22px;margin:0 0 6px}header p{margin:0;font-size:14px}
+main{max-width:850px;margin:18px auto;padding:0 13px 35px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:17px;margin:13px 0;box-shadow:0 2px 8px #183b2a0b}
+h2{font-size:19px;margin:0 0 13px}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:14px;font-weight:600;margin:8px 0 4px}input,select,textarea{width:100%;padding:12px;border:1px solid #cbd8cf;border-radius:8px;font:inherit;background:#fff;color:#183b2a}textarea{min-height:85px;resize:vertical}
+button{border:0;border-radius:8px;padding:12px 15px;background:var(--green);color:#fff;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#52665a}button.danger{background:var(--red)}button:disabled{opacity:.55;cursor:not-allowed}.wide{width:100%;margin-top:12px}
+.hidden{display:none!important}.message{padding:10px;border-radius:8px;margin-top:10px;font-size:14px;white-space:pre-wrap}.ok{background:#e8f6ed;color:#086338}.err{background:#fff0ef;color:#a32118}.profile{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{display:inline-block;padding:5px 9px;background:#e8f6ed;border-radius:20px;font-size:12px;color:#086338;font-weight:bold}
+.activity{padding:10px 0;border-bottom:1px solid #edf1ee;font-size:14px}.activity:last-child{border:0}.activity small{display:block;color:var(--muted);margin-top:4px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}header h1{font-size:19px}}
+</style>
+</head>
+<body>
+<header><h1>Agro Science Animal Health</h1><p>Employee Portal · কর্মচারী ড্যাশবোর্ড</p></header>
+<main>
+<section class="card" id="loginCard">
+<h2>কর্মচারী Login</h2><p class="muted">Admin থেকে তৈরি করা Username ও Password ব্যবহার করুন।</p>
+<label for="username">Username</label><input id="username" autocomplete="username" placeholder="আপনার Username">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="আপনার Password">
+<button class="wide" id="loginBtn" type="button">Login করুন</button><div id="loginMsg" aria-live="polite"></div>
+</section>
+<section id="dashboard" class="hidden">
+<div class="card profile"><div><h2 id="welcome">স্বাগতম</h2><div class="muted" id="employeeInfo"></div></div><div class="top-actions"><span class="pill">Employee Portal</span><button class="danger" id="logoutBtn" type="button">Logout</button></div></div>
+<div class="card"><h2>নতুন পণ্যের Request</h2><p class="muted">তথ্য জমা দিলে Admin-এর অনুমোদনের জন্য Pending থাকবে। অনুমোদন ছাড়া পণ্য প্রকাশিত হবে না।</p>
+<form id="requestForm">
+<div class="grid">
+<div><label for="pname">পণ্যের নাম *</label><input id="pname" required maxlength="160"></div>
+<div><label for="category">Category *</label><select id="category" required><option value="">Select</option><option>Poultry</option><option>Cattle</option><option>Other</option></select></div>
+<div><label for="barcode">Barcode / Product Code *</label><input id="barcode" required maxlength="160"></div>
+<div><label for="manufacturer">Manufacturer</label><input id="manufacturer" maxlength="160"></div>
+<div><label for="batch">Batch Number</label><input id="batch" maxlength="100"></div>
+<div><label for="expiry">Expiry Date</label><input id="expiry" type="date"></div>
+</div>
+<label for="composition">Composition</label><textarea id="composition" maxlength="3000"></textarea>
+<label for="details">পণ্যের বিবরণ</label><textarea id="details" maxlength="5000"></textarea>
+<button class="wide" id="requestBtn" type="submit">Admin Approval-এর জন্য পাঠান</button><div id="requestMsg" aria-live="polite"></div>
+</form></div>
+<div class="card"><div class="profile"><h2>আমার Activity</h2><button class="secondary" id="refreshActivity" type="button">Refresh</button></div><div id="activityList" class="muted">Activity লোড হচ্ছে...</div></div>
+</section>
+<footer>Agro Science Animal Health · Employee Portal</footer>
+</main>
+<script>
+(() => {
+'use strict';
+const API='https://agro-science-animal-health.agrosince8.workers.dev';
+const $=id=>document.getElementById(id);
+let token='';
+try{token=sessionStorage.getItem('asah_employee_token')||'';}catch(e){}
+function showMessage(target,text,ok=false){$(target).className='message '+(ok?'ok':'err');$(target).textContent=text;}
+function clearMessage(target){$(target).className='';$(target).textContent='';}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function api(path,options={}){
+ const headers={'Content-Type':'application/json',...(options.headers||{})};
+ if(token)headers['X-Employee-Token']=token;
+ const response=await fetch(API+path,{...options,headers});
+ let data={};try{data=await response.json();}catch(e){throw new Error('সার্ভার থেকে সঠিক উত্তর পাওয়া যায়নি।');}
+ if(!response.ok||data.success===false){if(response.status===401){signOutLocal();}throw new Error(data.message||('Request failed: '+response.status));}
+ return data;
+}
+function signOutLocal(){token='';try{sessionStorage.removeItem('asah_employee_token');}catch(e){}$('dashboard').classList.add('hidden');$('loginCard').classList.remove('hidden');}
+function showDashboard(employee){$('loginCard').classList.add('hidden');$('dashboard').classList.remove('hidden');$('welcome').textContent='স্বাগতম, '+(employee.name||'Employee');$('employeeInfo').textContent='Employee ID: '+(employee.employee_code||'—')+' · Username: '+(employee.username||'—')+' · Role: '+(employee.role||'employee');loadActivity();}
+async function login(){clearMessage('loginMsg');const username=$('username').value.trim(),password=$('password').value;if(!username||!password){showMessage('loginMsg','Username ও Password দিন।');return;}$('loginBtn').disabled=true;$('loginBtn').textContent='অপেক্ষা করুন...';try{const data=await api('/employee/login',{method:'POST',body:JSON.stringify({username,password})});token=data.token;try{sessionStorage.setItem('asah_employee_token',token);}catch(e){}$('password').value='';showDashboard(data.employee);}catch(e){showMessage('loginMsg',e.message);}finally{$('loginBtn').disabled=false;$('loginBtn').textContent='Login করুন';}}
+async function restoreSession(){if(!token)return;try{const data=await api('/employee/me');showDashboard(data.employee);}catch(e){signOutLocal();}}
+async function logout(){try{await api('/employee/logout',{method:'POST',body:'{}'});}catch(e){}signOutLocal();showMessage('loginMsg','আপনি Logout করেছেন।',true);}
+async function loadActivity(){const box=$('activityList');box.textContent='লোড হচ্ছে...';try{const data=await api('/employee/activity');const items=data.activities||[];if(!items.length){box.textContent='এখনও কোনো Activity নেই।';return;}box.innerHTML=items.map(item=>'<div class="activity"><strong>'+escapeHtml(item.activity)+'</strong><div>'+escapeHtml(item.details)+'</div><small>'+escapeHtml(item.created_at||'')+'</small></div>').join('');}catch(e){box.textContent=e.message;}}
+$('loginBtn').addEventListener('click',login);$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login();});$('logoutBtn').addEventListener('click',logout);$('refreshActivity').addEventListener('click',loadActivity);
+$('requestForm').addEventListener('submit',async e=>{e.preventDefault();clearMessage('requestMsg');const payload={name:$('pname').value.trim(),category:$('category').value,barcode:$('barcode').value.trim(),manufacturer:$('manufacturer').value.trim(),batch_number:$('batch').value,expiry_date:$('expiry').value,composition:$('composition').value.trim(),details:$('details').value.trim()};if(!payload.name||!payload.category||!payload.barcode){showMessage('requestMsg','পণ্যের নাম, Category ও Barcode আবশ্যক।');return;}$('requestBtn').disabled=true;$('requestBtn').textContent='পাঠানো হচ্ছে...';try{const data=await api('/employee/products/request',{method:'POST',body:JSON.stringify(payload)});showMessage('requestMsg',(data.message||'Request পাঠানো হয়েছে')+(data.request_id?' · Request ID: '+data.request_id:''),true);$('requestForm').reset();await loadActivity();}catch(err){showMessage('requestMsg',err.message);}finally{$('requestBtn').disabled=false;$('requestBtn').textContent='Admin Approval-এর জন্য পাঠান';}});
+restoreSession();
+})();
+</script>
+</body>
+</html>
