@@ -11,11 +11,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f1;color:#183b2a;font-family:Arial,"Noto Sans Bengali",sans-serif}
 header{background:#087a43;color:white;text-align:center;padding:25px 15px}header h1{font-size:22px;margin:0 0 7px}header p{margin:0;font-size:14px}
-main{max-width:760px;margin:18px auto;padding:0 14px 35px}.intro,.notice{background:#fff;border-radius:13px;padding:16px;margin:14px 0;box-shadow:0 2px 9px #0000000d}
+main{max-width:760px;margin:18px auto;padding:0 14px 35px}.intro,.notice,.login{background:#fff;border-radius:13px;padding:16px;margin:14px 0;box-shadow:0 2px 9px #0000000d}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 a.tile{display:block;text-decoration:none;color:#183b2a;background:#fff;border:1px solid #dce7df;border-radius:13px;padding:17px;min-height:112px;box-shadow:0 2px 8px #0000000a}
 .tile b{display:block;color:#087a43;font-size:16px;margin-bottom:7px}.tile span{font-size:13px;color:#607268;line-height:1.45}
-button{width:100%;padding:14px;border:0;border-radius:9px;background:#123e70;color:white;font-size:16px;font-weight:bold;margin-top:10px}
+input{width:100%;padding:13px;border:1px solid #cbd8cf;border-radius:9px;font-size:16px;margin:8px 0}button{width:100%;padding:14px;border:0;border-radius:9px;background:#123e70;color:white;font-size:16px;font-weight:bold;margin-top:10px}
 .notice{font-size:13px;line-height:1.6;color:#52645a}.notice b{color:#183b2a}
 footer{text-align:center;color:#718077;font-size:12px;padding:20px}
 @media(max-width:430px){.grid{grid-template-columns:1fr}.tile{min-height:0}}
@@ -24,7 +24,9 @@ footer{text-align:center;color:#718077;font-size:12px;padding:20px}
 <body>
 <header><h1>Agro Science Animal Health</h1><p>Business Management · Admin App</p></header>
 <main>
-<section class="intro"><h2>Admin Dashboard</h2><p>প্রয়োজনীয় ম্যানেজমেন্ট বিভাগ বেছে নিন। প্রতিটি বিভাগে প্রবেশের সময় Admin Login প্রয়োজন হতে পারে।</p><button id="installBtn" type="button">মোবাইলে অ্যাপ Install করুন</button></section>
+<section class="intro"><h2>Admin Dashboard</h2><p>প্রয়োজনীয় ম্যানেজমেন্ট বিভাগ বেছে নিন। প্রতিটি বিভাগে প্রবেশের সময়ও Admin Secret দিতে হবে।</p><button id="installBtn" type="button">মোবাইলে অ্যাপ Install করুন</button></section>
+<section class="login" id="loginBox" style="padding:16px;border-radius:13px;margin:14px 0"><h3>Admin Login</h3><input id="adminSecret" type="password" autocomplete="current-password" placeholder="Admin Secret লিখুন"><button id="loginBtn" type="button">Login করুন</button><p id="loginMessage" aria-live="polite"></p></section>
+<section id="appMenu" hidden>
 <section class="grid">
 <a class="tile" href="./admin.html"><b>পণ্য ব্যবস্থাপনা</b><span>নতুন পণ্য, অনুমোদন, Barcode ও QR Code</span></a>
 <a class="tile" href="./stock.html"><b>Stock Management</b><span>স্টক যোগ, কমানো ও Stock History</span></a>
@@ -35,10 +37,37 @@ footer{text-align:center;color:#718077;font-size:12px;padding:20px}
 <a class="tile" href="./employee.html"><b>Employee Portal</b><span>কর্মচারীদের নিজস্ব Username ও Password Login</span></a>
 <a class="tile" href="./index.html"><b>Public Product Verification</b><span>ক্রেতাদের জন্য পণ্য যাচাই পেজ</span></a>
 </section>
+<button id="logoutBtn" type="button" style="background:#a52a2a">Logout</button>
+</section>
 <section class="notice"><b>নিরাপত্তা:</b> Admin Secret কাউকে দেবেন না এবং অন্যের ফোনে সংরক্ষণ করবেন না। Employee-দের জন্য আলাদা Employee Login ব্যবহার করুন। এই Dashboard-এ কোনো Admin Secret সংরক্ষণ করা হয় না।</section>
 </main>
 <footer>© 2026 Agro Science Animal Health</footer>
 <script>
+const API="https://agro-science-animal-health.agrosince8.workers.dev";
+const loginBtn=document.getElementById("loginBtn");
+loginBtn.addEventListener("click",async()=>{
+ const secret=document.getElementById("adminSecret").value.trim();
+ const msg=document.getElementById("loginMessage");
+ if(!secret){msg.textContent="Admin Secret লিখুন।";return;}
+ msg.textContent="যাচাই হচ্ছে...";
+ loginBtn.disabled=true;
+ try{
+  const res=await fetch(API+"/admin/products",{headers:{"X-Admin-Secret":secret}});
+  const data=await res.json();
+  if(!res.ok||!data.success)throw new Error(data.message||"Login ব্যর্থ হয়েছে");
+  document.getElementById("loginBox").hidden=true;
+  document.getElementById("appMenu").hidden=false;
+  document.getElementById("adminSecret").value="";
+  msg.textContent="";
+ }catch(err){msg.textContent="Login হয়নি। Secret পরীক্ষা করুন এবং আবার চেষ্টা করুন।";}
+ finally{loginBtn.disabled=false;}
+});
+document.getElementById("logoutBtn").addEventListener("click",()=>{
+ document.getElementById("appMenu").hidden=true;
+ document.getElementById("loginBox").hidden=false;
+ document.getElementById("adminSecret").value="";
+ document.getElementById("loginMessage").textContent="Logout হয়েছে।";
+});
 let installPrompt=null;const installBtn=document.getElementById("installBtn");
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
 installBtn.addEventListener("click",async()=>{
