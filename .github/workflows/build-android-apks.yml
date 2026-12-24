@@ -30,14 +30,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # GitHub-hosted Ubuntu runners already include Android SDK.
-      # Configure its command-line tools directly instead of relying on
-      # an extra SDK setup action that failed in the previous run.
+      # Locate the SDK manager in the runner's preinstalled Android SDK.
       - name: Configure Android SDK
+        shell: bash
         run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT" /usr/local/lib/android -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found; Android SDK layout:"
+            ls -la "$SDK_ROOT" || true
+            find /usr/local/lib/android -maxdepth 5 -type f -name sdkmanager -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build both APKs
         run: gradle --no-daemon assembleAdminDebug assembleEmployeeDebug
