@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Agro Science Animal Health",
+  "short_name": "Agro Science",
+  "description": "Veterinary product information and authenticity verification.",
+  "lang": "bn",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f1",
+  "theme_color": "#087a43",
+  "icons": [
+    {
+      "src": "./assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
