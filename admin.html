@@ -296,7 +296,7 @@ async function loadProducts(){
      margin:10
     });
 
-    const qrUrl=SITE+"?barcode="+encodeURIComponent(barcodeText);
+    const qrUrl=API+"/product/"+encodeURIComponent(barcodeText);
 
     new QRCode(qrBox,{
      text:qrUrl,
