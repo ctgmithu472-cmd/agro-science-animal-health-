@@ -21,61 +21,79 @@ try {
 const isAdmin = () =>
 !!env.ADMIN_SECRET &&
 request.headers.get("X-Admin-Secret") === env.ADMIN_SECRET;
-// PUBLIC SEO PAGES: approved products only. Does not expose stock, prices or admin data.
-const htmlEscape = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&","<":"<",">":">",'"':""","'":"'"}[ch]));
-const xmlEscape = value => htmlEscape(value);
-const pageHeaders = { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=300" };
+// PUBLIC SEO PAGES: approved product pages, sitemap and robots.txt.
+// Only public product information is exposed. Stock, prices and customer data stay private.
+const htmlEscape = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[ch]));
+const pageHeaders = {
+  "Content-Type": "text/html; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "Cache-Control": "public, max-age=300"
+};
 if (request.method === "GET" && path === "/robots.txt") {
-const body = `User-agent: *\nAllow: /product/\nAllow: /product-image\nDisallow: /admin/\nDisallow: /employee/\nSitemap: ${url.origin}/sitemap.xml\n`;
-return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const body = "User-agent: *\nAllow: /product/\nAllow: /sitemap.xml\nDisallow: /admin/\nDisallow: /employee/\nSitemap: " + url.origin + "/sitemap.xml\n";
+  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 if (request.method === "GET" && path === "/sitemap.xml") {
-const rows = await env.DB.prepare("SELECT barcode, created_at FROM products WHERE status = 'approved' ORDER BY id DESC").all();
-const entries = (rows.results || []).map(p => `${xmlEscape(url.origin + "/product/" + encodeURIComponent(p.barcode))}${p.created_at ? `${xmlEscape(new Date(p.created_at).toISOString().slice(0,10))}` : ""}`).join("");
-return new Response(`${xmlEscape(url.origin + "/")}${entries}`, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=900" } });
+  const rows = await env.DB.prepare("SELECT barcode, created_at FROM products WHERE status = 'approved' ORDER BY id DESC").all();
+  const urls = (rows.results || []).map(p => {
+    const loc = htmlEscape(url.origin + "/product/" + encodeURIComponent(p.barcode));
+    const lastmod = p.created_at ? "<lastmod>" + htmlEscape(String(p.created_at).slice(0, 10)) + "</lastmod>" : "";
+    return "<url><loc>" + loc + "</loc>" + lastmod + "</url>";
+  }).join("");
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>";
+  return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=900" } });
 }
 if (request.method === "GET" && path === "/product-image") {
-const barcode = String(url.searchParams.get("barcode") || "").trim();
-if (!barcode) return new Response("Not found", { status: 404 });
-const p = await env.DB.prepare("SELECT image_data FROM products WHERE barcode = ? AND status = 'approved'").bind(barcode).first();
-const match = String(p?.image_data || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
-if (!match) return new Response("Not found", { status: 404 });
-const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
-return new Response(bytes, { headers: { "Content-Type": `image/${match[1]}`, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+  const barcode = String(url.searchParams.get("barcode") || "").trim();
+  if (!barcode) return new Response("Not found", { status: 404 });
+  const p = await env.DB.prepare("SELECT image_data FROM products WHERE barcode = ? AND status = 'approved'").bind(barcode).first();
+  const match = String(p?.image_data || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return new Response("Not found", { status: 404 });
+  const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+  return new Response(bytes, { headers: { "Content-Type": "image/" + match[1], "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
 }
 if (request.method === "GET" && path.startsWith("/product/")) {
-let barcode = "";
-try { barcode = decodeURIComponent(path.slice("/product/".length)).trim(); } catch (_) {}
-if (!barcode || barcode.length > 160) return new Response("Product not found", { status: 404, headers: pageHeaders });
-const p = await env.DB.prepare(`SELECT name, category, composition, barcode, details, batch_number, expiry_date, image_data FROM products WHERE barcode = ? AND status = 'approved'`).bind(barcode).first();
-if (!p) return new Response(`
-Product not found | Agro Science Animal Health
-Product not found
-This product is not currently verified as approved.
-`, { status: 404, headers: pageHeaders });
-const title = `${p.name} | Agro Science Animal Health`;
-const description = [p.name, p.category, p.composition, p.details].filter(Boolean).join(" — ").slice(0, 300);
-const canonical = `${url.origin}/product/${encodeURIComponent(p.barcode)}`;
-const imageUrl = p.image_data ? `${url.origin}/product-image?barcode=${encodeURIComponent(p.barcode)}` : "";
-const image = imageUrl ? `` : "";
-const schema = {"@context":"https://schema.org","@type":"Product","name":p.name,"description":description,"sku":p.barcode,"category":p.category,"brand":{"@type":"Brand","name":"Agro Science Animal Health"},...(imageUrl?{"image":[imageUrl]}:{})};
-const body = `
-${htmlEscape(title)}
-${imageUrl?``:""}
-Agro Science Animal Health
-Veterinary Product Information & Authenticity Verification
-✓ Approved product record
-${htmlEscape(p.name)}
-${image}
-Category: ${htmlEscape(p.category)}
-Composition: ${htmlEscape(p.composition || "Not provided")}
-Barcode: ${htmlEscape(p.barcode)}
-Batch: ${htmlEscape(p.batch_number || "Not provided")}
-Expiry: ${htmlEscape(p.expiry_date || "Not provided")}
-${htmlEscape(p.details || "")}
-Open verification API
-`;
-return new Response(body, { headers: pageHeaders });
+  let barcode = "";
+  try { barcode = decodeURIComponent(path.slice("/product/".length)).trim(); } catch (_) {}
+  if (!barcode || barcode.length > 160) return new Response("Product not found", { status: 404, headers: pageHeaders });
+  const p = await env.DB.prepare("SELECT name, category, composition, barcode, details, batch_number, expiry_date, image_data FROM products WHERE barcode = ? AND status = 'approved'").bind(barcode).first();
+  if (!p) {
+    return new Response("<!doctype html><html lang='en'><meta charset='utf-8'><title>Product not found | Agro Science Animal Health</title><h1>Product not found</h1><p>This product is not currently verified as approved.</p></html>", { status: 404, headers: pageHeaders });
+  }
+  const title = String(p.name || "Veterinary Product") + " | Agro Science Animal Health";
+  const description = [p.name, p.category, p.composition, p.details].filter(Boolean).join(" — ").slice(0, 300);
+  const canonical = url.origin + "/product/" + encodeURIComponent(p.barcode);
+  const imageUrl = p.image_data ? url.origin + "/product-image?barcode=" + encodeURIComponent(p.barcode) : "";
+  const schema = {
+    "@context": "https://schema.org", "@type": "Product", "name": p.name || "",
+    "description": description, "sku": p.barcode || "", "category": p.category || "",
+    "brand": { "@type": "Brand", "name": "Agro Science Animal Health" },
+    ...(imageUrl ? { "image": [imageUrl] } : {})
+  };
+  const schemaText = JSON.stringify(schema).replace(/</g, "\\u003c");
+  const imageHtml = imageUrl ? "<img class='product-image' src='" + htmlEscape(imageUrl) + "' alt='" + htmlEscape(p.name) + "'>" : "";
+  const body = "<!doctype html><html lang='en'><head><meta charset='utf-8'>" +
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
+    "<title>" + htmlEscape(title) + "</title><meta name='description' content='" + htmlEscape(description) + "'>" +
+    "<link rel='canonical' href='" + htmlEscape(canonical) + "'>" +
+    "<meta property='og:type' content='product'><meta property='og:title' content='" + htmlEscape(title) + "'>" +
+    "<meta property='og:description' content='" + htmlEscape(description) + "'>" +
+    (imageUrl ? "<meta property='og:image' content='" + htmlEscape(imageUrl) + "'>" : "") +
+    "<script type='application/ld+json'>" + schemaText + "</script>" +
+    "<style>body{font:16px Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 16px;color:#183b2a;line-height:1.6}header{background:#087a43;color:white;padding:18px;border-radius:10px}main{padding:18px;border:1px solid #dce7df;border-radius:10px;margin-top:16px}.product-image{max-width:260px;max-height:260px;object-fit:contain;display:block;margin:16px auto}.verified{color:#087a43;font-weight:bold}h1{font-size:25px}</style></head><body>" +
+    "<header><strong>Agro Science Animal Health</strong><div>Veterinary Product Information &amp; Authenticity Verification</div></header>" +
+    "<main><p class='verified'>✓ Approved product record</p><h1>" + htmlEscape(p.name) + "</h1>" + imageHtml +
+    "<p><b>Category:</b> " + htmlEscape(p.category || "Not provided") + "</p>" +
+    "<p><b>Composition:</b> " + htmlEscape(p.composition || "Not provided") + "</p>" +
+    "<p><b>Barcode:</b> " + htmlEscape(p.barcode || "") + "</p>" +
+    "<p><b>Batch Number:</b> " + htmlEscape(p.batch_number || "Not provided") + "</p>" +
+    "<p><b>Expiry Date:</b> " + htmlEscape(p.expiry_date || "Not provided") + "</p>" +
+    "<p><b>Details:</b> " + htmlEscape(p.details || "Not provided") + "</p>" +
+    "<p><a href='" + htmlEscape(url.origin + "/verify?barcode=" + encodeURIComponent(p.barcode)) + "'>Open authenticity verification data</a></p></main></body></html>";
+  return new Response(body, { headers: pageHeaders });
 }
 // PRODUCT VERIFICATION
 if (request.method === "GET" && path === "/verify") {
