@@ -840,7 +840,7 @@ if (request.method === "GET" && path === "/") {
 return reply({
 success: true,
 company: "Agro Science Animal Health",
-message: "Product, Stock and Sales API is running"
+message: "Product, Stock, Sales, Employee, Expiry and Public Product SEO API is running"
 });
 }
 return reply({
