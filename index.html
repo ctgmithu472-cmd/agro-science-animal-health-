@@ -113,7 +113,7 @@ let scanner = null;
 let scanning = false;
 let verifying = false;
 
-// QR link অথবা সাধারণ Barcode থেকে কোড বের করা
+// QR link, product page URL অথবা সাধারণ Barcode থেকে কোড বের করা
 function getProductCode(value){
 
  value = String(value || "").trim();
@@ -121,9 +121,13 @@ function getProductCode(value){
  try{
   const url = new URL(value);
 
-  const code = url.searchParams.get("barcode");
+  // ?barcode=CODE অথবা ?code=CODE
+  const queryCode = url.searchParams.get("barcode") || url.searchParams.get("code");
+  if(queryCode) return queryCode.trim();
 
-  if(code) return code;
+  // /product/CODE URL
+  const productMatch = url.pathname.match(/\\/product\\/([^/]+)\\/?$/i);
+  if(productMatch) return decodeURIComponent(productMatch[1]).trim();
 
  }catch(error){}
 
