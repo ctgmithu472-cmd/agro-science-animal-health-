@@ -93,6 +93,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <h2>Pending Products</h2>
 <div id="requests"></div>
 
+<h2>নতুন পণ্য যোগ করুন</h2>
+<div class="card">
+ <form id="productForm" onsubmit="createProduct(event)">
+  <div class="employee-grid">
+   <div><label>পণ্যের নাম *</label><input id="productName" required maxlength="160" placeholder="Product name"></div>
+   <div><label>Category *</label><select id="productCategory" required><option value="">Select category</option><option>Poultry</option><option>Cattle</option><option>Pet</option><option>Other</option></select></div>
+   <div><label>Composition</label><input id="productComposition" maxlength="500" placeholder="Composition"></div>
+   <div><label>Pack Size</label><input id="productPackSize" maxlength="100" placeholder="যেমন 100 g / 500 ml"></div>
+   <div><label>Batch Number</label><input id="productBatch" maxlength="100" placeholder="Batch number"></div>
+   <div><label>Expiry Date</label><input id="productExpiry" type="date"></div>
+  </div>
+  <label>পণ্যের ছবি (JPG / PNG / WebP)</label>
+  <input id="productImage" type="file" accept="image/jpeg,image/png,image/webp">
+  <img id="productImagePreview" alt="Product preview" hidden style="max-width:180px;max-height:180px;object-fit:contain;border-radius:8px">
+  <label>Product Details</label>
+  <textarea id="productDetails" rows="4" maxlength="4000" style="width:100%;padding:12px;border:1px solid #ccd8cf;border-radius:6px" placeholder="পণ্যের বিস্তারিত লিখুন"></textarea>
+  <p>Barcode ও QR Code স্বয়ংক্রিয়ভাবে তৈরি হবে। প্রতিটি পণ্যের কোড আলাদা থাকবে।</p>
+  <button id="createProductButton" type="submit">পণ্য যোগ করুন</button>
+ </form>
+ <p id="productCreateMessage" aria-live="polite"></p>
+ <div id="createdProductCode"></div>
+</div>
+
 <h2>Approved Products</h2>
 <div id="products"></div>
 
@@ -507,6 +530,84 @@ async function deleteProduct(barcode){
  }
 }
 
+
+// DIRECT ADMIN PRODUCT CREATION
+document.getElementById("productImage").addEventListener("change", async event => {
+ const file=event.target.files && event.target.files[0];
+ const preview=document.getElementById("productImagePreview");
+ if(!file){preview.hidden=true;return;}
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type)){alert("শুধু JPG, PNG বা WebP ছবি দিন");event.target.value="";return;}
+ try{
+  const data=await compressProductImage(file);
+  preview.src=data;preview.hidden=false;
+ }catch(error){alert("ছবি পড়া যায়নি। অন্য ছবি দিন।");event.target.value="";preview.hidden=true;}
+});
+function compressProductImage(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onerror=()=>reject(new Error("Image read failed"));
+  reader.onload=()=>{
+   const img=new Image();
+   img.onerror=()=>reject(new Error("Image decode failed"));
+   img.onload=()=>{
+    const scale=Math.min(1,600/Math.max(img.width,img.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.width*scale));
+    canvas.height=Math.max(1,Math.round(img.height*scale));
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    let quality=0.72, data=canvas.toDataURL("image/jpeg",quality);
+    while(data.length>195000 && quality>0.35){quality-=0.08;data=canvas.toDataURL("image/jpeg",quality);}
+    if(data.length>200000)reject(new Error("ছবিটি খুব বড়। ছোট ছবি নির্বাচন করুন।"));
+    else resolve(data);
+   };
+   img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+ });
+}
+async function createProduct(event){
+ event.preventDefault();
+ const message=document.getElementById("productCreateMessage");
+ const button=document.getElementById("createProductButton");
+ const name=document.getElementById("productName").value.trim();
+ const category=document.getElementById("productCategory").value;
+ if(!name||!category){message.textContent="পণ্যের নাম ও Category দিন।";return;}
+ button.disabled=true;message.textContent="পণ্য তৈরি হচ্ছে...";
+ try{
+  let image_data=null;
+  const file=document.getElementById("productImage").files[0];
+  if(file)image_data=await compressProductImage(file);
+  const payload={
+   name,category,
+   composition:document.getElementById("productComposition").value.trim(),
+   pack_size:document.getElementById("productPackSize").value.trim(),
+   batch_number:document.getElementById("productBatch").value.trim(),
+   expiry_date:document.getElementById("productExpiry").value,
+   details:document.getElementById("productDetails").value.trim(),
+   image_data
+  };
+  const response=await fetch(API+"/admin/products/create",{method:"POST",headers:adminHeaders(),body:JSON.stringify(payload)});
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.message||"পণ্য যোগ হয়নি");
+  message.textContent="পণ্য সফলভাবে যোগ হয়েছে এবং Approved হয়েছে।";
+  const codeArea=document.getElementById("createdProductCode");
+  codeArea.innerHTML="";
+  const codeTitle=document.createElement("h3");codeTitle.textContent="নতুন পণ্যের Barcode: "+result.barcode;
+  const barcodeSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const qrArea=document.createElement("div");qrArea.className="qrbox";
+  codeArea.append(codeTitle,barcodeSvg,document.createElement("hr"));
+  const qrTitle=document.createElement("h3");qrTitle.textContent="আলাদা QR Code";
+  codeArea.append(qrTitle,qrArea);
+  if(typeof JsBarcode!=="undefined"&&typeof QRCode!=="undefined"){
+   JsBarcode(barcodeSvg,result.barcode,{format:"CODE128",width:2,height:70,displayValue:true,margin:10});
+   new QRCode(qrArea,{text:API+"/product/"+encodeURIComponent(result.barcode),width:180,height:180,correctLevel:QRCode.CorrectLevel.H});
+  }
+  document.getElementById("productForm").reset();
+  document.getElementById("productImagePreview").hidden=true;
+  await loadProducts();
+ }catch(error){message.textContent="Error: "+error.message;}
+ finally{button.disabled=false;}
+}
 
 // EMPLOYEE MANAGEMENT
 async function employeeApi(path, options={}){
