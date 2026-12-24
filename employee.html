@@ -16,6 +16,8 @@ button{border:0;border-radius:8px;padding:12px 15px;background:var(--green);colo
 .hidden{display:none!important}.message{padding:10px;border-radius:8px;margin-top:10px;font-size:14px;white-space:pre-wrap}.ok{background:#e8f6ed;color:#086338}.err{background:#fff0ef;color:#a32118}.profile{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{display:inline-block;padding:5px 9px;background:#e8f6ed;border-radius:20px;font-size:12px;color:#086338;font-weight:bold}
 .activity{padding:10px 0;border-bottom:1px solid #edf1ee;font-size:14px}.activity:last-child{border:0}.activity small{display:block;color:var(--muted);margin-top:4px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+.invoice-logo{display:block;width:min(260px,80%);height:auto;margin:0 auto 12px}
+@media print{body *{visibility:hidden!important}#employeeInvoice,#employeeInvoice *{visibility:visible!important}#employeeInvoice{display:block!important;position:absolute;left:0;top:0;width:100%;border:0!important;box-shadow:none!important}#employeeInvoice button{display:none!important}}
 @media(max-width:560px){.grid{grid-template-columns:1fr}header h1{font-size:19px}}
 </style>
 </head>
@@ -55,7 +57,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <label for="saleDiscount">Discount (টাকা)</label><input id="saleDiscount" type="number" min="0" step="0.01" value="0">
 <h2 id="saleTotal">Total: ৳0.00</h2>
 <button class="wide" id="completeSale" type="button">বিক্রয় সম্পন্ন ও Invoice তৈরি</button><div id="saleMsg" aria-live="polite"></div>
-<div id="employeeInvoice" class="hidden" style="border:1px dashed #9ab7a3;padding:14px;margin-top:14px;border-radius:8px"><h2>Sales Invoice</h2><div id="employeeInvoiceInfo"></div><div id="employeeInvoiceItems"></div><h3 id="employeeInvoiceTotal"></h3><button type="button" id="printEmployeeInvoice">Print Invoice</button></div>
+<div id="employeeInvoice" class="hidden" style="border:1px dashed #9ab7a3;padding:14px;margin-top:14px;border-radius:8px"><img class="invoice-logo" src="https://raw.githubusercontent.com/ctgmithu472-cmd/agro-science-animal-health-/main/assets/agro-science-logo.svg" alt="Agro Science Animal Health Logo"><h2>Sales Invoice</h2><div id="employeeInvoiceInfo"></div><div id="employeeInvoiceItems"></div><h3 id="employeeInvoiceTotal"></h3><button type="button" id="printEmployeeInvoice">Print Invoice</button></div>
 </div>
 
 <div class="card"><div class="profile"><h2>আমার Activity</h2><button class="secondary" id="refreshActivity" type="button">Refresh</button></div><div id="activityList" class="muted">Activity লোড হচ্ছে...</div></div>
