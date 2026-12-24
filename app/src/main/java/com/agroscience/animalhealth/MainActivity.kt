@@ -13,7 +13,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -95,7 +94,7 @@ class MainActivity : Activity() {
                     }.toTypedArray()
                     if (cameraResources.isEmpty()) {
                         request.deny()
-                    } else if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(cameraResources)
                     } else {
                         pendingWebPermission = request
