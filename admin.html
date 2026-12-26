@@ -287,6 +287,23 @@ async function loadProducts(){
 
   card.append(title,details);
 
+  const expiryEditor=document.createElement("div");
+  expiryEditor.className="card";
+  expiryEditor.style.border="1px solid #d5e3d8";
+  const expiryLabel=document.createElement("label");
+  expiryLabel.textContent="Expiry Date পরিবর্তন করুন";
+  const expiryInput=document.createElement("input");
+  expiryInput.type="date";
+  expiryInput.value=String(product.expiry_date||"").slice(0,10);
+  expiryInput.setAttribute("aria-label","New product expiry date");
+  const expiryButton=document.createElement("button");
+  expiryButton.type="button";
+  expiryButton.className="small-btn";
+  expiryButton.textContent="Update Expiry Date";
+  expiryButton.onclick=()=>updateProductExpiry(product,expiryInput,expiryButton);
+  expiryEditor.append(expiryLabel,expiryInput,expiryButton);
+  card.appendChild(expiryEditor);
+
   const codeBox=document.createElement("div");
   codeBox.className="codebox";
 
@@ -527,6 +544,33 @@ async function deleteProduct(barcode){
 
  }catch(error){
   alert(error.message);
+ }
+}
+
+async function updateProductExpiry(product,input,button){
+ const expiry_date=String(input.value||"").trim();
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry_date)){
+  alert("প্যাকেটে ছাপানো সঠিক Expiry Date নির্বাচন করুন।");
+  return;
+ }
+ if(!confirm((product.name||"এই পণ্য")+"-এর Expiry Date "+expiry_date+" করতে চান?"))return;
+ button.disabled=true;
+ const oldText=button.textContent;
+ button.textContent="Updating...";
+ try{
+  const response=await fetch(API+"/admin/products/update-expiry",{
+   method:"POST",
+   headers:adminHeaders(),
+   body:JSON.stringify({barcode:product.barcode,expiry_date})
+  });
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.message||"Expiry Date update failed");
+  alert("Expiry Date সফলভাবে আপডেট হয়েছে।");
+  await loadProducts();
+ }catch(error){
+  alert("Error: "+error.message);
+  button.disabled=false;
+  button.textContent=oldText;
  }
 }
 
