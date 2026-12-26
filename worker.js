@@ -247,6 +247,29 @@ success: true,
 products: result.results
 });
 }
+// ADMIN: UPDATE APPROVED PRODUCT EXPIRY DATE
+if (request.method === "POST" && path === "/admin/products/update-expiry") {
+if (!isAdmin()) return reply({ success: false, message: "Unauthorized" }, 401);
+const data = await request.json();
+const barcode = String(data.barcode || "").trim();
+const expiryDate = String(data.expiry_date || "").trim();
+if (!barcode) return reply({ success: false, message: "Barcode required" }, 400);
+if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate)) {
+return reply({ success: false, message: "Expiry Date must use YYYY-MM-DD format" }, 400);
+}
+const parsedDate = new Date(expiryDate + "T00:00:00.000Z");
+if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== expiryDate) {
+return reply({ success: false, message: "Valid calendar date required" }, 400);
+}
+const product = await env.DB.prepare(
+"SELECT id FROM products WHERE barcode = ? AND status = 'approved'"
+).bind(barcode).first();
+if (!product) return reply({ success: false, message: "Approved product not found" }, 404);
+await env.DB.prepare(
+"UPDATE products SET expiry_date = ? WHERE id = ?"
+).bind(expiryDate, product.id).run();
+return reply({ success: true, message: "Product expiry date updated", barcode, expiry_date: expiryDate });
+}
 // ADMIN: APPROVE PRODUCT
 if (request.method === "POST" && path === "/admin/approve") {
 if (!isAdmin()) {
