@@ -59,7 +59,7 @@ if (request.method === "GET" && path.startsWith("/product/")) {
   let barcode = "";
   try { barcode = decodeURIComponent(path.slice("/product/".length)).trim(); } catch (_) {}
   if (!barcode || barcode.length > 160) return new Response("Product not found", { status: 404, headers: pageHeaders });
-  const p = await env.DB.prepare("SELECT name, category, composition, barcode, details, batch_number, expiry_date, image_data FROM products WHERE barcode = ? AND status = 'approved'").bind(barcode).first();
+  const p = await env.DB.prepare("SELECT name, category, composition, barcode, details, batch_number, expiry_date, image_data, sale_price FROM products WHERE barcode = ? AND status = 'approved'").bind(barcode).first();
   if (!p) {
     return new Response("<!doctype html><html lang='en'><meta charset='utf-8'><title>Product not found | Agro Science Animal Health</title><h1>Product not found</h1><p>This product is not currently verified as approved.</p></html>", { status: 404, headers: pageHeaders });
   }
@@ -67,11 +67,19 @@ if (request.method === "GET" && path.startsWith("/product/")) {
   const description = [p.name, p.category, p.composition, p.details].filter(Boolean).join(" — ").slice(0, 300);
   const canonical = url.origin + "/product/" + encodeURIComponent(p.barcode);
   const imageUrl = p.image_data ? url.origin + "/product-image?barcode=" + encodeURIComponent(p.barcode) : "";
+  const salePrice = Number(p.sale_price);
+  const offers = Number.isFinite(salePrice) && salePrice > 0 ? {
+    "@type": "Offer",
+    "url": canonical,
+    "price": salePrice.toFixed(2),
+    "priceCurrency": "BDT"
+  } : null;
   const schema = {
     "@context": "https://schema.org", "@type": "Product", "name": p.name || "",
     "description": description, "sku": p.barcode || "", "category": p.category || "",
     "brand": { "@type": "Brand", "name": "Agro Science Animal Health" },
-    ...(imageUrl ? { "image": [imageUrl] } : {})
+    ...(imageUrl ? { "image": [imageUrl] } : {}),
+    ...(offers ? { "offers": offers } : {})
   };
   const schemaText = JSON.stringify(schema).replace(/</g, "\\u003c");
   const imageHtml = imageUrl ? "<img class='product-image' src='" + htmlEscape(imageUrl) + "' alt='" + htmlEscape(p.name) + "'>" : "";
