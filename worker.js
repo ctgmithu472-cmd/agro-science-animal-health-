@@ -254,7 +254,7 @@ const data = await request.json();
 const barcode = String(data.barcode || "").trim();
 const expiryDate = String(data.expiry_date || "").trim();
 if (!barcode) return reply({ success: false, message: "Barcode required" }, 400);
-if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate)) {
+if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
 return reply({ success: false, message: "Expiry Date must use YYYY-MM-DD format" }, 400);
 }
 const parsedDate = new Date(expiryDate + "T00:00:00.000Z");
