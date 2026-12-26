@@ -777,22 +777,61 @@ saleItems.push({ product_id: product.id, product_name: product.name, barcode: pr
 if (discount > subtotal) return reply({ success: false, message: "Discount cannot exceed subtotal" }, 400);
 const total = Math.round((subtotal - discount) * 100) / 100;
 const invoiceNumber = "ASAH-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-const statements = [env.DB.prepare(`
-INSERT INTO sales (invoice_number, customer_name, customer_phone, customer_address, subtotal, discount, commission, total)
-VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-`).bind(invoiceNumber, customerName, customerPhone, customerAddress, subtotal, discount, total)];
-for (const item of saleItems) {
-statements.push(env.DB.prepare(`UPDATE stock_balances SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ? AND quantity >= ?`).bind(item.quantity, item.product_id, item.quantity));
-statements.push(env.DB.prepare(`
-INSERT INTO stock_movements (product_id, movement_type, quantity, note)
-SELECT ?, 'out', ?, ? WHERE changes() = 1
-UNION ALL SELECT NULL, 'out', ?, ? WHERE changes() = 0
-`).bind(item.product_id, item.quantity, "Employee sale " + invoiceNumber, item.quantity, "Employee sale " + invoiceNumber));
-statements.push(env.DB.prepare(`INSERT INTO sale_items (sale_id, product_id, product_name, barcode, quantity, unit, unit_price, line_total, pack_size) VALUES ((SELECT id FROM sales WHERE invoice_number = ?), ?, ?, ?, ?, ?, ?, ?, ?)`).bind(invoiceNumber, item.product_id, item.product_name, item.barcode, item.quantity, item.unit, item.unit_price, item.line_total, item.pack_size || ""));
-}
-let batchResult;
-try { batchResult = await env.DB.batch(statements); }
-catch (error) { return reply({ success: false, message: "Sale not completed; stock may have changed. Refresh and retry." }, 409); }
+// Reserve stock with conditional atomic updates before creating the invoice.
+ // Each UPDATE succeeds only if the current stock is still sufficient.
+ const reservationStatements = saleItems.map(item =>
+  env.DB.prepare("UPDATE stock_balances SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ? AND quantity >= ?")
+   .bind(item.quantity, item.product_id, item.quantity)
+ );
+ let reservations = [];
+ try {
+  reservations = await env.DB.batch(reservationStatements);
+ } catch (error) {
+  return reply({ success: false, message: "Stock reservation failed. Refresh stock and retry." }, 409);
+ }
+ const reservedItems = saleItems.filter((item, index) =>
+  Number(reservations[index]?.meta?.changes || 0) > 0
+ );
+ if (reservedItems.length !== saleItems.length) {
+  // Restore any items reserved by this request; no invoice has been created.
+  try {
+   const rollback = reservedItems.map(item =>
+    env.DB.prepare("UPDATE stock_balances SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ?")
+     .bind(item.quantity, item.product_id)
+   );
+   if (rollback.length) await env.DB.batch(rollback);
+  } catch (rollbackError) {
+   return reply({ success: false, message: "Stock conflict detected and automatic stock restoration needs admin review. Do not retry this invoice until stock is checked." }, 500);
+  }
+  return reply({ success: false, message: "Stock changed or is insufficient for one or more products. Refresh products and try again." }, 409);
+ }
+
+ // Stock is reserved. Create invoice, invoice lines and stock movement records together.
+ const statements = [env.DB.prepare(`
+ INSERT INTO sales (invoice_number, customer_name, customer_phone, customer_address, subtotal, discount, commission, total)
+ VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+ `).bind(invoiceNumber, customerName, customerPhone, customerAddress, subtotal, discount, total)];
+ for (const item of saleItems) {
+  statements.push(env.DB.prepare("INSERT INTO stock_movements (product_id, movement_type, quantity, note) VALUES (?, 'out', ?, ?)")
+   .bind(item.product_id, item.quantity, "Employee sale " + invoiceNumber));
+  statements.push(env.DB.prepare("INSERT INTO sale_items (sale_id, product_id, product_name, barcode, quantity, unit, unit_price, line_total, pack_size) VALUES ((SELECT id FROM sales WHERE invoice_number = ?), ?, ?, ?, ?, ?, ?, ?, ?)")
+   .bind(invoiceNumber, item.product_id, item.product_name, item.barcode, item.quantity, item.unit, item.unit_price, item.line_total, item.pack_size || ""));
+ }
+ let batchResult;
+ try {
+  batchResult = await env.DB.batch(statements);
+ } catch (error) {
+  // Invoice creation failed; return the reserved stock.
+  try {
+   await env.DB.batch(saleItems.map(item =>
+    env.DB.prepare("UPDATE stock_balances SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE product_id = ?")
+     .bind(item.quantity, item.product_id)
+   ));
+  } catch (rollbackError) {
+   return reply({ success: false, message: "Invoice creation failed and automatic stock restoration needs admin review. Do not retry until stock is checked." }, 500);
+  }
+  return reply({ success: false, message: "Invoice could not be created. Reserved stock was restored; please retry." }, 409);
+ }
 // Activity logging is secondary: a logging failure must not turn a completed sale into an apparent failure.
 try {
 await env.DB.prepare("INSERT INTO employee_activity (employee_id, activity, details) VALUES (?, ?, ?)").bind(employee.id, "sale", "Created invoice " + invoiceNumber + " · Total " + total).run();
